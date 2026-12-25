@@ -22,6 +22,7 @@ import pro.sketchware.R;
 import pro.sketchware.SketchApplication;
 import pro.sketchware.utility.FileUtil;
 import pro.sketchware.utility.SketchwareUtil;
+import mod.yadev.JavaManagerBlocks;
 
 /**
  * An optimized Custom Blocks loader.
@@ -54,6 +55,12 @@ public class BlockLoader {
     }
 
     public static ExtraBlockInfo getBlockFromProject(String sc_id, String block_name) {
+        // Java Manager blocks are generated dynamically from the project's .java files.
+        ExtraBlockInfo javaMethodBlock = JavaManagerBlocks.findDefinition(sc_id, block_name);
+        if (javaMethodBlock != null) {
+            return javaMethodBlock;
+        }
+
         File customBlocksConfig = new File(Environment.getExternalStorageDirectory(),
                 ".sketchware/data/" + sc_id + "/custom_blocks");
         if (customBlocksConfig.exists()) {
