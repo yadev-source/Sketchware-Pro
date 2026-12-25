@@ -137,7 +137,7 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         if (binding == null || sc_id == null || sc_id.isEmpty()) return;
         if (firstResume) {
