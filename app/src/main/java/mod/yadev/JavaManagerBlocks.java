@@ -7,32 +7,78 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import mod.hey.studios.editor.manage.block.ExtraBlockInfo;
 import pro.sketchware.utility.FilePathUtil;
 import pro.sketchware.utility.FileUtil;
 
-public class JavaManagerBlocks {
+/**
+ * Builds Logic Editor blocks from public methods in project Java source files.
+ * Dynamic definitions are resolved per project by BlockLoader.
+ */
+public final class JavaManagerBlocks {
 
-    // Register dynamic blocks from Java files in Java/Kotlin Manager.
-    public static void addDefinitions(
-            ArrayList<HashMap<String, Object>> arrayList, String scId) {
-        arrayList.addAll(javaManagerBlocks(scId));
+    private static final String BLOCK_PREFIX = "yadev_java_";
+    private static final String BLOCK_COLOR = "#7B1FA2";
+    private static final Map<String, CacheEntry> CACHE = new HashMap<>();
+    private static String currentProjectId;
+
+    private JavaManagerBlocks() {}
+
+    public static synchronized void setCurrentProject(String scId) {
+        currentProjectId = scId;
     }
 
+    public static synchronized String getCurrentProjectId() {
+        return currentProjectId;
+    }
+
+    private static final class CacheEntry {
+        final long signature;
+        final ArrayList<HashMap<String, Object>> definitions;
+
+        CacheEntry(long signature, ArrayList<HashMap<String, Object>> definitions) {
+            this.signature = signature;
+            this.definitions = definitions;
+        }
+    }
+
+    /** Adds dynamic Java method definitions to the block definition list. */
+    public static void addDefinitions(
+            ArrayList<HashMap<String, Object>> arrayList, String scId) {
+        if (arrayList != null) arrayList.addAll(getDefinitions(scId));
+    }
+
+    /** Adds class-name headers and the methods belonging to each class. */
     public static void primaryBlocksE(
             LogicEditorActivity logicEditorActivity, int titleBgColor) {
-        String scId = logicEditorActivity.getIntent().getStringExtra("sc_id");
-        ArrayList<HashMap<String, Object>> blocks = javaManagerBlocks(scId);
-        if (blocks.isEmpty()) return;
+        if (logicEditorActivity == null) return;
 
-        logicEditorActivity.a("Java/Kotlin Manager", titleBgColor);
-        for (HashMap<String, Object> block : blocks) {
-            String type = String.valueOf(block.get("type"));
-            String typeName = String.valueOf(block.get("typeName"));
-            String name = String.valueOf(block.get("name"));
+        String scId = logicEditorActivity.getIntent().getStringExtra("sc_id");
+        if (scId == null || scId.isEmpty()) scId = getCurrentProjectId();
+        ArrayList<HashMap<String, Object>> definitions = getDefinitions(scId);
+        String currentClass = null;
+
+        for (HashMap<String, Object> definition : definitions) {
+            String className = stringValue(definition.get("javaClassName"));
+            String classKey = stringValue(definition.get("javaFullClassName"));
+            if (className.isEmpty()) continue;
+            if (classKey.isEmpty()) classKey = className;
+
+            if (!classKey.equals(currentClass)) {
+                currentClass = classKey;
+                logicEditorActivity.a(className, titleBgColor);
+            }
+
+            String type = stringValue(definition.get("type"));
+            String typeName = stringValue(definition.get("typeName"));
+            String name = stringValue(definition.get("name"));
+            if (name.isEmpty()) continue;
+
             if (typeName.isEmpty()) {
                 logicEditorActivity.a(type, name);
             } else {
@@ -41,79 +87,126 @@ public class JavaManagerBlocks {
         }
     }
 
-    private static ArrayList<HashMap<String, Object>> javaManagerBlocks(String scId) {
-        ArrayList<HashMap<String, Object>> blocks = new ArrayList<>();
-        if (scId == null || scId.isEmpty()) return blocks;
+    /** Finds one generated definition for the project's code generator. */
+    public static ExtraBlockInfo findDefinition(String scId, String blockName) {
+        if (blockName == null || !blockName.startsWith(BLOCK_PREFIX)) return null;
 
-        ArrayList<File> files = new ArrayList<>();
-        collectJavaFiles(SrcMainJava.getInjectJavaDir(scId), files);
-        collectJavaFiles(new File(new FilePathUtil().getPathJava(scId)), files);
-        Collections.sort(files,
-                (first, second) -> first.getAbsolutePath().compareTo(second.getAbsolutePath()));
-
-        Set<String> addedNames = new HashSet<>();
-        for (File file : files) {
-            addJavaFileBlocks(file, blocks, addedNames);
+        for (HashMap<String, Object> map : getDefinitions(scId)) {
+            if (blockName.equals(stringValue(map.get("name")))) {
+                ExtraBlockInfo info = new ExtraBlockInfo();
+                info.setName(blockName);
+                info.setSpec(stringValue(map.get("spec")));
+                info.setCode(stringValue(map.get("code")));
+                info.setColor(0xff7B1FA2);
+                return info;
+            }
         }
-        return blocks;
+        return null;
     }
 
-    private static void collectJavaFiles(File file, ArrayList<File> result) {
+    private static synchronized ArrayList<HashMap<String, Object>> getDefinitions(String scId) {
+        ArrayList<HashMap<String, Object>> empty = new ArrayList<>();
+        if (scId == null || scId.trim().isEmpty()) return empty;
+
+        ArrayList<File> files = collectProjectJavaFiles(scId);
+        long signature = calculateSignature(files);
+        CacheEntry cached = CACHE.get(scId);
+        if (cached != null && cached.signature == signature) {
+            return new ArrayList<>(cached.definitions);
+        }
+
+        ArrayList<HashMap<String, Object>> definitions = new ArrayList<>();
+        Set<String> addedNames = new HashSet<>();
+        for (File file : files) {
+            addJavaFileBlocks(file, definitions, addedNames);
+        }
+
+        CACHE.put(scId, new CacheEntry(signature, definitions));
+        return new ArrayList<>(definitions);
+    }
+
+    private static ArrayList<File> collectProjectJavaFiles(String scId) {
+        ArrayList<File> files = new ArrayList<>();
+        Set<String> paths = new HashSet<>();
+
+        collectJavaFiles(SrcMainJava.getInjectJavaDir(scId), files, paths);
+        collectJavaFiles(new File(new FilePathUtil().getPathJava(scId)), files, paths);
+
+        Collections.sort(files, (a, b) -> a.getAbsolutePath().compareTo(b.getAbsolutePath()));
+        return files;
+    }
+
+    private static void collectJavaFiles(File file, ArrayList<File> result, Set<String> paths) {
         if (file == null || !file.exists()) return;
         if (file.isDirectory()) {
             File[] children = file.listFiles();
             if (children == null) return;
-            for (File child : children) {
-                collectJavaFiles(child, result);
+            for (File child : children) collectJavaFiles(child, result, paths);
+        } else if (file.isFile() && file.getName().endsWith(".java")) {
+            String path;
+            try {
+                path = file.getCanonicalPath();
+            } catch (Exception ignored) {
+                path = file.getAbsolutePath();
             }
-        } else if (file.getName().endsWith(".java")) {
-            result.add(file);
+            if (paths.add(path)) result.add(file);
         }
+    }
+
+    private static long calculateSignature(ArrayList<File> files) {
+        long value = 1125899906842597L;
+        for (File file : files) {
+            value = value * 31 + file.getAbsolutePath().hashCode();
+            value = value * 31 + file.lastModified();
+            value = value * 31 + file.length();
+        }
+        return value;
     }
 
     private static void addJavaFileBlocks(
             File file,
             ArrayList<HashMap<String, Object>> blocks,
             Set<String> addedNames) {
-        String content = FileUtil.readFile(file.getAbsolutePath());
-        if (content == null || content.isEmpty()) return;
-        String clean = stripCommentsAndStrings(content);
+        String source = FileUtil.readFile(file.getAbsolutePath());
+        if (source == null || source.trim().isEmpty()) return;
 
-        // Skip Android components, their methods are not plain helper blocks.
-        if (Pattern.compile(
-                        "\\bextends\\s+(?:[\\w.]+\\.)?"
-                                + "(?:AppCompatActivity|Activity|Fragment|Service"
-                                + "|BroadcastReceiver|ContentProvider)\\b")
-                .matcher(clean)
-                .find()) {
-            return;
-        }
+        String clean = maskCommentsAndLiterals(source);
+        if (isAndroidComponent(clean)) return;
 
         String packageName = "";
-        Matcher packageMatcher =
-                Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;").matcher(clean);
-        if (packageMatcher.find()) {
-            packageName = packageMatcher.group(1);
-        }
+        Matcher packageMatcher = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;").matcher(clean);
+        if (packageMatcher.find()) packageName = packageMatcher.group(1);
 
-        String className = file.getName().substring(0, file.getName().length() - ".java".length());
+        String className = file.getName().substring(0, file.getName().length() - 5);
         String fullClassName = packageName.isEmpty() ? className : packageName + "." + className;
+        if (!Pattern.compile("\\bpublic\\s+(?:(?:final|abstract)\\s+)*class\\s+"
+                + Pattern.quote(className) + "\\b").matcher(clean).find()) {
+            return;
+        }
+        boolean canCreateDefaultInstance = hasAccessibleNoArgConstructor(clean, className);
 
-        Matcher methodMatcher = Pattern.compile(
-                        "\\b(?:public\\s+static|static\\s+public)\\s+"
-                                + "(?:(?:final|synchronized)\\s+)*"
-                                + "([\\w.]+(?:\\s*<[^;{}()]*>)?(?:\\[\\])*)\\s+"
-                                + "(\\w+)\\s*\\(([^)]*)\\)\\s*"
-                                + "(?:throws\\s+[\\w.,\\s]+)?[{;]")
-                .matcher(clean);
+        // public methods only; both static and instance methods are included.
+        Pattern methodPattern = Pattern.compile(
+                "\\bpublic\\s+" +
+                "((?:(?:static|final|synchronized|native|strictfp|abstract|default)\\s+)*)" +
+                "([\\w.$<>?,\\[\\] ]+?)\\s+" +
+                "(\\w+)\\s*\\(([^)]*)\\)\\s*" +
+                "(?:throws\\s+[\\w.$,\\s]+)?[\\{;]"
+        );
+        Matcher matcher = methodPattern.matcher(clean);
 
-        while (methodMatcher.find()) {
-            String returnType = normalizeType(methodMatcher.group(1));
-            String methodName = methodMatcher.group(2);
-            String paramsText = methodMatcher.group(3).trim();
+        while (matcher.find()) {
+            String modifiers = matcher.group(1) == null ? "" : matcher.group(1);
+            String returnType = normalizeType(matcher.group(2));
+            String methodName = matcher.group(3);
+            String paramsText = matcher.group(4).trim();
 
-            String blockType = blockTypeForReturn(returnType);
-            if (blockType == null) continue;
+            // Constructors are not methods.
+            if (methodName.equals(className)) continue;
+            if (modifiers.contains("abstract")) continue;
+
+            boolean isStatic = modifiers.matches("(?s).*\\bstatic\\b.*");
+            if (!isStatic && !canCreateDefaultInstance) continue;
 
             ArrayList<String> specParts = new ArrayList<>();
             ArrayList<String> codeArgs = new ArrayList<>();
@@ -121,56 +214,104 @@ public class JavaManagerBlocks {
             boolean supported = true;
 
             if (!paramsText.isEmpty()) {
-                ArrayList<String> params = splitParams(paramsText);
-                for (int i = 0; i < params.size(); i++) {
-                    String param = params.get(i).trim()
-                            .replaceAll("@\\w+(?:\\([^)]*\\))?\\s*", "")
-                            .replaceFirst("^final\\s+", "");
-                    int split = param.lastIndexOf(' ');
-                    if (split <= 0) {
+                for (String rawParam : splitParams(paramsText)) {
+                    ParsedParameter parameter = parseParameter(rawParam);
+                    if (parameter == null) {
                         supported = false;
                         break;
                     }
-                    String paramType = normalizeType(param.substring(0, split).trim());
-                    String paramName = param.substring(split + 1).trim();
-                    String specPlaceholder = specPlaceholderForParam(paramType);
-                    if (specPlaceholder == null || !paramName.matches("\\w+")) {
+                    String placeholder = specPlaceholderForParam(parameter.type);
+                    if (placeholder == null) {
                         supported = false;
                         break;
                     }
-                    specParts.add(paramName + " " + specPlaceholder);
-                    codeArgs.add(codeArgForParam(paramType, i + 1));
-                    signatureParts.add(paramType);
+                    specParts.add(parameter.name + " " + placeholder);
+                    codeArgs.add(codeArgForParam(parameter.type, codeArgs.size() + 1));
+                    signatureParts.add(parameter.type);
                 }
             }
             if (!supported) continue;
 
-            String signature = signatureParts.isEmpty()
-                    ? ""
-                    : "_" + joinStrings(signatureParts, "_");
-            String blockName = "yadev_" + (fullClassName + "_" + methodName + signature)
+            String blockType = blockTypeForReturn(returnType);
+            if (blockType == null) continue;
+
+            String signature = signatureParts.isEmpty() ? "" : "_" + joinStrings(signatureParts, "_");
+            String blockName = (BLOCK_PREFIX + fullClassName + "_" + methodName + signature)
                     .replaceAll("[^A-Za-z0-9_]", "_");
             if (!addedNames.add(blockName)) continue;
 
             StringBuilder spec = new StringBuilder(className).append(".").append(methodName);
-            for (String part : specParts) {
-                spec.append(" ").append(part);
-            }
+            for (String part : specParts) spec.append(" ").append(part);
 
-            String code = fullClassName + "." + methodName
-                    + "(" + joinStrings(codeArgs, ", ") + ")"
-                    + (" ".equals(blockType) ? ";" : "");
+            String receiver = isStatic ? fullClassName : "new " + fullClassName + "()";
+            String code = receiver + "." + methodName + "(" + joinStrings(codeArgs, ", ") + ")";
+            if (" ".equals(blockType)) code += ";";
 
-            HashMap<String, Object> hashMap = new HashMap<>();
-            hashMap.put("name", blockName);
-            hashMap.put("type", blockType);
-            hashMap.put("typeName", typeNameForReturn(returnType));
-            hashMap.put("code", code);
-            hashMap.put("color", "#7B1FA2");
-            hashMap.put("palette", "-1");
-            hashMap.put("spec", spec.toString());
-            blocks.add(hashMap);
+            HashMap<String, Object> map = new HashMap<>();
+            map.put("name", blockName);
+            map.put("type", blockType);
+            map.put("typeName", typeNameForReturn(returnType));
+            map.put("code", code);
+            map.put("color", BLOCK_COLOR);
+            map.put("palette", "-1");
+            map.put("spec", spec.toString());
+            map.put("javaClassName", className);
+            map.put("javaFullClassName", fullClassName);
+            map.put("javaMethodName", methodName);
+            map.put("javaStatic", isStatic);
+            map.put("javaSignature", signature);
+            blocks.add(map);
         }
+    }
+
+    private static boolean isAndroidComponent(String source) {
+        return Pattern.compile("\\bextends\\s+(?:[\\w.]+\\.)?"
+                + "(?:AppCompatActivity|Activity|Fragment|Service|BroadcastReceiver|ContentProvider)\\b")
+                .matcher(source).find();
+    }
+
+    private static boolean hasAccessibleNoArgConstructor(String source, String className) {
+        Matcher constructors = Pattern.compile(
+                "(?m)\\b(public|protected|private)?\\s*" + Pattern.quote(className)
+                        + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[\\w.$,\\s]+)?\\{")
+                .matcher(source);
+        boolean foundConstructor = false;
+        while (constructors.find()) {
+            foundConstructor = true;
+            String visibility = constructors.group(1);
+            String params = constructors.group(2).trim();
+            if (params.isEmpty() && (visibility == null || visibility.equals("public"))) {
+                return true;
+            }
+        }
+        // Java supplies a public default constructor when a public class declares none.
+        return !foundConstructor
+                && !Pattern.compile("\\bpublic\\s+abstract\\s+class\\s+"
+                        + Pattern.quote(className) + "\\b").matcher(source).find()
+                && Pattern.compile("\\bpublic\\s+(?:(?:final)\\s+)*class\\s+"
+                        + Pattern.quote(className) + "\\b").matcher(source).find();
+    }
+
+    private static final class ParsedParameter {
+        final String type;
+        final String name;
+        ParsedParameter(String type, String name) {
+            this.type = type;
+            this.name = name;
+        }
+    }
+
+    private static ParsedParameter parseParameter(String raw) {
+        String parameter = raw.trim();
+        parameter = parameter.replaceAll("@[\\w.]+(?:\\([^)]*\\))?\\s*", "");
+        parameter = parameter.replaceFirst("^final\\s+", "").trim();
+        parameter = parameter.replace("...", "[]");
+        Matcher matcher = Pattern.compile("(.+?)\\s+([A-Za-z_$][\\w$]*)$").matcher(parameter);
+        if (!matcher.find()) return null;
+        String type = normalizeType(matcher.group(1));
+        String name = matcher.group(2);
+        if (type.isEmpty() || name.isEmpty()) return null;
+        return new ParsedParameter(type, name);
     }
 
     private static String normalizeType(String type) {
@@ -179,152 +320,133 @@ public class JavaManagerBlocks {
                 .replace("java.util.", "");
     }
 
-    private static String blockTypeForReturn(String returnType) {
-        switch (returnType) {
-            case "void":
-                return " ";
+    private static String blockTypeForReturn(String type) {
+        switch (type) {
+            case "void": return " ";
             case "String":
-            case "CharSequence":
-                return "s";
+            case "CharSequence": return "s";
             case "boolean":
-            case "Boolean":
-                return "b";
-            case "byte":
-            case "short":
-            case "int":
-            case "long":
-            case "float":
-            case "double":
-            case "Byte":
-            case "Short":
-            case "Integer":
-            case "Long":
-            case "Float":
-            case "Double":
-            case "Number":
-                return "d";
+            case "Boolean": return "b";
+            case "byte": case "short": case "int": case "long":
+            case "float": case "double": case "Byte": case "Short":
+            case "Integer": case "Long": case "Float": case "Double":
+            case "Number": return "d";
             case "HashMap<String,Object>":
-            case "Map<String,Object>":
-                return "a";
+            case "Map<String,Object>": return "a";
             case "ArrayList<String>":
             case "ArrayList<Double>":
-            case "ArrayList<HashMap<String,Object>>":
-                return "l";
-            default:
-                return null;
+            case "ArrayList<HashMap<String,Object>>": return "l";
+            default: return "v";
         }
     }
 
-    private static String typeNameForReturn(String returnType) {
-        switch (returnType) {
-            case "ArrayList<String>":
-                return "List String";
-            case "ArrayList<Double>":
-                return "List Number";
-            case "ArrayList<HashMap<String,Object>>":
-                return "List Map";
-            default:
-                return "";
+    private static String typeNameForReturn(String type) {
+        switch (type) {
+            case "ArrayList<String>": return "List String";
+            case "ArrayList<Double>": return "List Number";
+            case "ArrayList<HashMap<String,Object>>": return "List Map";
+            default: return type.equals("void") || type.equals("String")
+                    || type.equals("CharSequence") || type.equals("boolean")
+                    || type.equals("Boolean") || type.matches("(byte|short|int|long|float|double|Byte|Short|Integer|Long|Float|Double|Number)")
+                    ? "" : type;
         }
     }
 
-    private static String specPlaceholderForParam(String paramType) {
-        switch (paramType) {
-            case "String":
-            case "CharSequence":
-                return "%s";
-            case "byte":
-            case "short":
-            case "int":
-            case "long":
-            case "float":
-            case "double":
-            case "Byte":
-            case "Short":
-            case "Integer":
-            case "Long":
-            case "Float":
-            case "Double":
-            case "Number":
-                return "%d";
-            case "boolean":
-            case "Boolean":
-                return "%b";
-            case "HashMap<String,Object>":
-            case "Map<String,Object>":
-                return "%m.varMap";
-            case "ArrayList<String>":
-                return "%m.listStr";
-            case "ArrayList<Double>":
-                return "%m.listInt";
-            case "ArrayList<HashMap<String,Object>>":
-                return "%m.listMap";
-            default:
-                return null;
+    private static String specPlaceholderForParam(String type) {
+        switch (type) {
+            case "String": case "CharSequence": return "%s";
+            case "byte": case "short": case "int": case "long": case "float": case "double":
+            case "Byte": case "Short": case "Integer": case "Long": case "Float": case "Double":
+            case "Number": return "%d";
+            case "boolean": case "Boolean": return "%b";
+            case "HashMap<String,Object>": case "Map<String,Object>": return "%m.varMap";
+            case "ArrayList<String>": return "%m.listStr";
+            case "ArrayList<Double>": return "%m.listInt";
+            case "ArrayList<HashMap<String,Object>>": return "%m.listMap";
+            default: return null;
         }
     }
 
-    private static String codeArgForParam(String paramType, int index) {
-        String placeholder = "%" + index + "$s";
-        switch (paramType) {
-            case "byte":
-            case "Byte":
-                return "(byte)" + placeholder;
-            case "short":
-            case "Short":
-                return "(short)" + placeholder;
-            case "int":
-            case "Integer":
-                return "(int)" + placeholder;
-            case "long":
-            case "Long":
-                return "(long)" + placeholder;
-            case "float":
-            case "Float":
-                return "(float)" + placeholder;
-            case "double":
-            case "Double":
-            case "Number":
-                return "(double)" + placeholder;
-            default:
-                return placeholder;
+    private static String codeArgForParam(String type, int index) {
+        String value = "%" + index + "$s";
+        switch (type) {
+            case "byte": case "Byte": return "(byte)" + value;
+            case "short": case "Short": return "(short)" + value;
+            case "int": case "Integer": return "(int)" + value;
+            case "long": case "Long": return "(long)" + value;
+            case "float": case "Float": return "(float)" + value;
+            case "double": case "Double": case "Number": return "(double)" + value;
+            default: return value;
         }
     }
 
-    private static ArrayList<String> splitParams(String paramsText) {
-        ArrayList<String> params = new ArrayList<>();
-        int angleDepth = 0;
-        int parenDepth = 0;
-        int start = 0;
-        for (int i = 0; i < paramsText.length(); i++) {
-            char c = paramsText.charAt(i);
-            if (c == '<') angleDepth++;
-            else if (c == '>') angleDepth--;
-            else if (c == '(') parenDepth++;
-            else if (c == ')') parenDepth--;
-            else if (c == ',' && angleDepth == 0 && parenDepth == 0) {
-                params.add(paramsText.substring(start, i));
+    private static ArrayList<String> splitParams(String text) {
+        ArrayList<String> result = new ArrayList<>();
+        int angle = 0, paren = 0, bracket = 0, start = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '<') angle++;
+            else if (c == '>') angle--;
+            else if (c == '(') paren++;
+            else if (c == ')') paren--;
+            else if (c == '[') bracket++;
+            else if (c == ']') bracket--;
+            else if (c == ',' && angle == 0 && paren == 0 && bracket == 0) {
+                result.add(text.substring(start, i));
                 start = i + 1;
             }
         }
-        params.add(paramsText.substring(start));
-        return params;
+        result.add(text.substring(start));
+        return result;
     }
 
-    private static String stripCommentsAndStrings(String content) {
-        return content
-                .replaceAll("(?s)/\\*.*?\\*/", " ")
-                .replaceAll("(?m)//.*$", " ")
-                .replaceAll("\"(?:\\\\.|[^\"\\\\])*\"", "\"\"")
-                .replaceAll("'(?:\\\\.|[^'\\\\])*'", "''");
+    /** Masks comments and literals while preserving source offsets and line breaks. */
+    private static String maskCommentsAndLiterals(String source) {
+        StringBuilder out = new StringBuilder(source);
+        final int NORMAL = 0, LINE = 1, BLOCK = 2, STRING = 3, CHAR = 4, TEXT_BLOCK = 5;
+        int state = NORMAL;
+        boolean escaped = false;
+        for (int i = 0; i < source.length(); i++) {
+            char c = source.charAt(i);
+            char n = i + 1 < source.length() ? source.charAt(i + 1) : '\0';
+            char n2 = i + 2 < source.length() ? source.charAt(i + 2) : '\0';
+
+            if (state == NORMAL) {
+                if (c == '/' && n == '/') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); i++; state = LINE; }
+                else if (c == '/' && n == '*') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); i++; state = BLOCK; }
+                else if (c == '"' && n == '"' && n2 == '"') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); out.setCharAt(i + 2, ' '); i += 2; state = TEXT_BLOCK; }
+                else if (c == '"') { out.setCharAt(i, ' '); state = STRING; escaped = false; }
+                else if (c == '\'') { out.setCharAt(i, ' '); state = CHAR; escaped = false; }
+            } else if (state == LINE) {
+                if (c == '\n' || c == '\r') state = NORMAL;
+                else out.setCharAt(i, ' ');
+            } else if (state == BLOCK) {
+                if (c == '*' && n == '/') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); i++; state = NORMAL; }
+                else if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
+            } else if (state == STRING || state == CHAR) {
+                if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if ((state == STRING && c == '"') || (state == CHAR && c == '\'')) state = NORMAL;
+            } else if (state == TEXT_BLOCK) {
+                if (c == '"' && n == '"' && n2 == '"') {
+                    out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); out.setCharAt(i + 2, ' '); i += 2; state = NORMAL;
+                } else if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
+            }
+        }
+        return out.toString();
     }
 
-    private static String joinStrings(ArrayList<String> parts, String separator) {
+    private static String joinStrings(ArrayList<String> values, String separator) {
         StringBuilder result = new StringBuilder();
-        for (int i = 0; i < parts.size(); i++) {
+        for (int i = 0; i < values.size(); i++) {
             if (i > 0) result.append(separator);
-            result.append(parts.get(i));
+            result.append(values.get(i));
         }
         return result.toString();
+    }
+
+    private static String stringValue(Object value) {
+        return value == null ? "" : String.valueOf(value);
     }
 }
