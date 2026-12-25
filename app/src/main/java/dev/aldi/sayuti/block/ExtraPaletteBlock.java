@@ -26,6 +26,8 @@ import mod.hey.studios.editor.view.IdGenerator;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import mod.hilal.saif.activities.tools.ConfigActivity;
 import mod.hilal.saif.blocks.BlocksHandler;
+import mod.yadev.JavaManagerBlocks;
+import mod.hey.studios.editor.manage.block.v2.BlockLoader;
 import mod.pranav.viewbinding.ViewBindingBuilder;
 import pro.sketchware.R;
 import pro.sketchware.activities.resourceseditor.components.utils.StringsEditorManager;
@@ -409,6 +411,10 @@ public class ExtraPaletteBlock {
 
         switch (paletteId) {
             case -1:
+                // Refresh project Java method definitions before loading this palette.
+                JavaManagerBlocks.setCurrentProject(sc_id);
+                BlockLoader.refresh();
+
                 String filePath = FileUtil.getExternalStorageDir().concat("/.sketchware/data/").concat(sc_id.concat("/files/resource/values/strings.xml"));
                 ArrayList<HashMap<String, Object>> StringsListMap = new ArrayList<>();
                 StringsEditorManager stringsEditorManager = new StringsEditorManager();
@@ -426,6 +432,9 @@ public class ExtraPaletteBlock {
                     String key = StringsListMap.get(i).get("key").toString();
                     logicEditor.a(key, "s", "getResStr").setTag("S98ZCS" + key);
                 }
+
+                // Java/Kotlin Manager: one palette header per Java class.
+                BlocksHandler.primaryBlocksE(logicEditor);
                 return;
             case 0:
                 logicEditor.b("Add variable", "variableAdd");
