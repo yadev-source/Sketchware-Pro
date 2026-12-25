@@ -11,6 +11,7 @@ import mod.hilal.saif.activities.tools.ConfigActivity;
 import pro.sketchware.R;
 import pro.sketchware.blocks.ExtraBlocks;
 import pro.sketchware.utility.ThemeUtils;
+import mod.yadev.JavaManagerBlocks;
 
 public class BlocksHandler {
 
@@ -2600,6 +2601,13 @@ public class BlocksHandler {
                 || ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_SHOW_EVERY_SINGLE_BLOCK);
     }
 
+    public static void builtInBlocks(
+            ArrayList<HashMap<String, Object>> arrayList, String scId) {
+        builtInBlocks(arrayList);
+        JavaManagerBlocks.addDefinitions(arrayList, scId);
+    }
+
+
     private static boolean showBuiltIn() {
         return ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_SHOW_BUILT_IN_BLOCKS)
                 || ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_SHOW_EVERY_SINGLE_BLOCK);
@@ -2829,6 +2837,10 @@ public class BlocksHandler {
         logicEditorActivity.a("b", "asdBoolean");
         logicEditorActivity.a("d", "asdNumber");
         logicEditorActivity.a("s", "asdString");
+    }
+
+public static void primaryBlocksE(LogicEditorActivity logicEditorActivity) {
+        JavaManagerBlocks.primaryBlocksE(logicEditorActivity, getTitleBgColor(logicEditorActivity));
     }
 
     private static @ColorInt int getTitleBgColor(LogicEditorActivity logicEditorActivity) {
