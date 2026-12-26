@@ -34,7 +34,7 @@ public class kq {
                  "lengthList", "containListInt", "clearList", "addListStr", "insertListStr",
                  "getAtListStr", "indexListStr", "containListStr", "addListMap", "insertListMap",
                  "getAtListMap", "setListMap", "containListMap", "addMapToList", "insertMapToList",
-                 "getMapInList" -> harmonizeWithPrimary(context, 0xffcc5b22);
+                 "getMapInList", "listToArrayList" -> harmonizeWithPrimary(context, 0xffcc5b22);
             case "setVarBoolean", "setVarInt", "increaseInt", "decreaseInt", "setVarString",
                  "mapCreateNew", "mapPut", "mapGet", "mapContainKey", "mapRemoveKey", "mapSize",
                  "mapIsEmpty", "mapClear", "mapGetAllKeys" ->
