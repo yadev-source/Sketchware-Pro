@@ -40,7 +40,7 @@ public class PaletteSelector extends RecyclerView {
             Helper.getResString(R.string.block_category_component_func),
             Helper.getResString(R.string.xml_strings),
             Helper.getResString(R.string.block_category_moreblock),
-            "Java Class Blocks"
+            Helper.getResString(R.string.block_category_java_manager)
     };
 
     private final int[] MainCategoriesColors = {
