@@ -55,6 +55,7 @@
     <string name="block_category_list" translatable="false">List</string>
     <string name="block_category_math" translatable="false">Math</string>
     <string name="block_category_moreblock" translatable="false">More Block</string>
+    <string name="block_category_java_manager" translatable="false">Java Manager</string>
     <string name="block_category_operator" translatable="false">Operator</string>
     <string name="block_category_var" translatable="false">Variable</string>
     <string name="block_category_view_func" translatable="false">View</string>
