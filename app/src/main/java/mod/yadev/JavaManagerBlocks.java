@@ -1,4 +1,3 @@
-
 package mod.yadev;
 
 import com.besome.sketch.editor.LogicEditorActivity;
@@ -387,25 +386,21 @@ public final class JavaManagerBlocks {
                         break;
                     }
 
-                    String placeholder =
-                            specPlaceholderForParam(parameter.type);
-
+                    // Context diberikan otomatis oleh Activity Sketchware.
+                    if (parameter.type.equals("Context")) {
+                        codeArgs.add("getApplicationContext()");
+                        signatureParts.add(parameter.type);
+                        continue;
+                    }
+                    
+                    String placeholder = specPlaceholderForParam(parameter.type);
                     if (placeholder == null) {
                         supported = false;
                         break;
                     }
-
-                    specParts.add(
-                            parameter.name + " " + placeholder
-                    );
-
-                    codeArgs.add(
-                            codeArgForParam(
-                                    parameter.type,
-                                    codeArgs.size() + 1
-                            )
-                    );
-
+                    
+                    specParts.add(parameter.name + " " + placeholder);
+                    codeArgs.add(codeArgForParam(parameter.type, codeArgs.size() + 1));
                     signatureParts.add(parameter.type);
                 }
             }
@@ -574,11 +569,14 @@ public final class JavaManagerBlocks {
     }
 
     private static String normalizeType(String type) {
-
         return type.replaceAll("\\s+", "")
                 .replace("java.lang.", "")
-                .replace("java.util.", "");
-    }
+                .replace("java.util.", "")
+                .replace("android.content.", "")
+                .replace("android.app.", "")
+                .replace("android.view.", "")
+                .replace("android.widget.", "");
+    }   
 
     // =========================================================
     // LIST TYPE DETECTION
