@@ -47,6 +47,7 @@ public class ExtraBlocks {
         arrayList.add(addBlock("menuItemSetEnabled", " ", "", "%1$s.setEnabled(%2$s);", "#4a6cd4", "%m.MenuItem setEnabled %b"));
         arrayList.add(addBlock("menuFindItem", "v", "MenuItem", "menu.findItem(%s)", "#4a6cd4", "MenuItem findItem %s.inputOnly"));
         arrayList.add(addBlock("listAddAll", " ", "", "%1$s.addAll(%2$s);", "#cc5b22", "%m.listStr addAll from %m.list"));
+        arrayList.add(addBlock("listToArrayList", "l", "ArrayList<String>", "new ArrayList<String>(%1$s == null ? java.util.Collections.<String>emptyList() : %1$s)", "#cc5b22", "ArrayList from %m.list"));
         // File Blocks
         arrayList.add(addBlock("fileCanExecute", "b", "", "%s.canExecute()", "#a1887f", "%m.File canExecute"));
         arrayList.add(addBlock("fileCanRead", "b", "", "%s.canRead()", "#a1887f", "%m.File canRead"));
