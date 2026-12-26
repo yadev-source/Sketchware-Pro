@@ -357,43 +357,85 @@ public final class JavaManagerBlocks {
             case "CharSequence": return "s";
             case "boolean":
             case "Boolean": return "b";
+    
             case "byte": case "short": case "int": case "long":
             case "float": case "double": case "Byte": case "Short":
             case "Integer": case "Long": case "Float": case "Double":
             case "Number": return "d";
+    
             case "HashMap<String,Object>":
             case "Map<String,Object>": return "a";
+    
+            case "List<String>":
             case "ArrayList<String>":
+            case "List<Double>":
             case "ArrayList<Double>":
-            case "ArrayList<HashMap<String,Object>>": return "l";
+            case "List<HashMap<String,Object>>":
+            case "ArrayList<HashMap<String,Object>>":
+                return "l";
+    
             default: return "v";
         }
     }
 
     private static String typeNameForReturn(String type) {
         switch (type) {
-            case "ArrayList<String>": return "List String";
-            case "ArrayList<Double>": return "List Number";
-            case "ArrayList<HashMap<String,Object>>": return "List Map";
-            default: return type.equals("void") || type.equals("String")
-                    || type.equals("CharSequence") || type.equals("boolean")
-                    || type.equals("Boolean") || type.matches("(byte|short|int|long|float|double|Byte|Short|Integer|Long|Float|Double|Number)")
-                    ? "" : type;
+            case "List<String>":
+            case "ArrayList<String>":
+                return "List String";
+    
+            case "List<Double>":
+            case "ArrayList<Double>":
+                return "List Number";
+    
+            case "List<HashMap<String,Object>>":
+            case "ArrayList<HashMap<String,Object>>":
+                return "List Map";
+    
+            default:
+                return type.equals("void") || type.equals("String")
+                        || type.equals("CharSequence")
+                        || type.equals("boolean")
+                        || type.equals("Boolean")
+                        || type.matches("(byte|short|int|long|float|double|Byte|Short|Integer|Long|Float|Double|Number)")
+                        ? "" : type;
         }
     }
 
     private static String specPlaceholderForParam(String type) {
         switch (type) {
-            case "String": case "CharSequence": return "%s";
-            case "byte": case "short": case "int": case "long": case "float": case "double":
-            case "Byte": case "Short": case "Integer": case "Long": case "Float": case "Double":
-            case "Number": return "%d";
-            case "boolean": case "Boolean": return "%b";
-            case "HashMap<String,Object>": case "Map<String,Object>": return "%m.varMap";
-            case "ArrayList<String>": return "%m.listStr";
-            case "ArrayList<Double>": return "%m.listInt";
-            case "ArrayList<HashMap<String,Object>>": return "%m.listMap";
-            default: return null;
+            case "String":
+            case "CharSequence":
+                return "%s";
+    
+            case "byte": case "short": case "int": case "long":
+            case "float": case "double": case "Byte": case "Short":
+            case "Integer": case "Long": case "Float": case "Double":
+            case "Number":
+                return "%d";
+    
+            case "boolean":
+            case "Boolean":
+                return "%b";
+    
+            case "HashMap<String,Object>":
+            case "Map<String,Object>":
+                return "%m.varMap";
+    
+            case "List<String>":
+            case "ArrayList<String>":
+                return "%m.listStr";
+    
+            case "List<Double>":
+            case "ArrayList<Double>":
+                return "%m.listInt";
+    
+            case "List<HashMap<String,Object>>":
+            case "ArrayList<HashMap<String,Object>>":
+                return "%m.listMap";
+    
+            default:
+                return null;
         }
     }
 
