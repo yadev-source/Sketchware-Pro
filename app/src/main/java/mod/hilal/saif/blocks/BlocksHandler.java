@@ -2729,7 +2729,6 @@ public class BlocksHandler {
                 || inOnBindCustomViewEvent
                 || inOnFilesPickedEvent) {
             logicEditorActivity.a("General", getTitleBgColor(logicEditorActivity));
-            logicEditorActivity.a(" ", "listToArrayList");
             logicEditorActivity.a(" ", "listAddAll");
             logicEditorActivity.a("d", "lengthList");
             logicEditorActivity.a(" ", "deleteList");
