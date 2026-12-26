@@ -140,6 +140,7 @@ import pro.sketchware.lib.base.BaseTextWatcher;
 import pro.sketchware.menu.ExtraMenuBean;
 import pro.sketchware.utility.FilePathUtil;
 import pro.sketchware.utility.SvgUtils;
+import mod.hey.studios.activity.managers.java.ManageJavaActivity;
 
 @SuppressLint({"ClickableViewAccessibility", "RtlHardcoded", "SetTextI18n", "DefaultLocale"})
 public class LogicEditorActivity extends BaseAppCompatActivity implements View.OnClickListener, Vs, View.OnTouchListener, MoreblockImporterDialog.CallBack {
@@ -394,6 +395,17 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         intent.setClass(getApplicationContext(), ResourcesEditorActivity.class);
         intent.putExtra("sc_id", scId);
         openResourcesEditor.launch(intent);
+    }
+    
+    public void openJavaManager() {
+        Intent intent = new Intent(
+            LogicEditorActivity.this,
+            ManageJavaActivity.class
+        );
+    
+        intent.putExtra("sc_id", scId);
+    
+        startActivity(intent);
     }
 
     public void I() {
@@ -1859,6 +1871,8 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
                     K();
                 } else if (tag.equals("openResourcesEditor")) {
                     openResourcesEditor();
+                } else if (tag.equals("openJavaManager")) {
+                    openJavaManager();
                 } else if (tag.equals("listAdd")) {
                     G();
                 } else if (tag.equals("listRemove")) {
