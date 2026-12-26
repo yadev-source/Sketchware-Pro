@@ -411,7 +411,13 @@ public class ExtraPaletteBlock {
 
         switch (paletteId) {
             case 10000:
-                // Dedicated palette for methods discovered in project Java source files.
+                // Open Java/Kotlin Manager at the top of the palette.
+                logicEditor.b(
+                    "Open Java/Kotlin Manager",
+                    "openJavaManager"
+                );
+            
+                // Load Java Manager blocks.
                 JavaManagerBlocks.setCurrentProject(sc_id);
                 BlockLoader.refresh();
                 BlocksHandler.primaryBlocksE(logicEditor);
