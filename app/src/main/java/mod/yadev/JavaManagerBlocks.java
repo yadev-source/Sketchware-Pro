@@ -448,24 +448,20 @@ public final class JavaManagerBlocks {
                 else if (c == '"') { out.setCharAt(i, ' '); state = STRING; escaped = false; }
                 else if (c == '\'') { out.setCharAt(i, ' '); state = CHAR; escaped = false; }
             } else if (state == LINE) {
-                if (c == '
-' || c == '\r') state = NORMAL;
+                if (c == '\n' || c == '\r') state = NORMAL;
                 else out.setCharAt(i, ' ');
             } else if (state == BLOCK) {
                 if (c == '*' && n == '/') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); i++; state = NORMAL; }
-                else if (c != '
-' && c != '\r') out.setCharAt(i, ' ');
+                else if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
             } else if (state == STRING || state == CHAR) {
-                if (c != '
-' && c != '\r') out.setCharAt(i, ' ');
+                if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
                 if (escaped) escaped = false;
                 else if (c == '\\') escaped = true;
                 else if ((state == STRING && c == '"') || (state == CHAR && c == '\'')) state = NORMAL;
             } else if (state == TEXT_BLOCK) {
                 if (c == '"' && n == '"' && n2 == '"') {
                     out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); out.setCharAt(i + 2, ' '); i += 2; state = NORMAL;
-                } else if (c != '
-' && c != '\r') out.setCharAt(i, ' ');
+                } else if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
             }
         }
         return out.toString();
