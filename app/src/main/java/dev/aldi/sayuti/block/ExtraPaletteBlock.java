@@ -410,11 +410,14 @@ public class ExtraPaletteBlock {
         }
 
         switch (paletteId) {
-            case -1:
-                // Refresh project Java method definitions before loading this palette.
+            case 10000:
+                // Dedicated palette for methods discovered in project Java source files.
                 JavaManagerBlocks.setCurrentProject(sc_id);
                 BlockLoader.refresh();
+                BlocksHandler.primaryBlocksE(logicEditor);
+                return;
 
+            case -1:
                 String filePath = FileUtil.getExternalStorageDir().concat("/.sketchware/data/").concat(sc_id.concat("/files/resource/values/strings.xml"));
                 ArrayList<HashMap<String, Object>> StringsListMap = new ArrayList<>();
                 StringsEditorManager stringsEditorManager = new StringsEditorManager();
@@ -433,8 +436,6 @@ public class ExtraPaletteBlock {
                     logicEditor.a(key, "s", "getResStr").setTag("S98ZCS" + key);
                 }
 
-                // Java/Kotlin Manager: one palette header per Java class.
-                BlocksHandler.primaryBlocksE(logicEditor);
                 return;
             case 0:
                 logicEditor.b("Add variable", "variableAdd");
