@@ -3,6 +3,8 @@ package mod.yadev;
 import com.besome.sketch.editor.LogicEditorActivity;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -37,6 +39,20 @@ public final class JavaManagerBlocks {
         return currentProjectId;
     }
 
+    /**
+     * Invalidates cached definitions for one project.
+     * Call this after creating, editing, deleting, or moving project Java files.
+     */
+    public static synchronized void invalidateProject(String scId) {
+        if (scId == null || scId.trim().isEmpty()) return;
+        CACHE.remove(scId);
+    }
+
+    /** Invalidates every project's cached Java block definitions. */
+    public static synchronized void invalidateAll() {
+        CACHE.clear();
+    }
+
     private static final class CacheEntry {
         final long signature;
         final ArrayList<HashMap<String, Object>> definitions;
@@ -58,8 +74,11 @@ public final class JavaManagerBlocks {
             LogicEditorActivity logicEditorActivity, int titleBgColor) {
         if (logicEditorActivity == null) return;
 
-        String scId = logicEditorActivity.getIntent().getStringExtra("sc_id");
-        if (scId == null || scId.isEmpty()) scId = getCurrentProjectId();
+        String scId = null;
+        if (logicEditorActivity.getIntent() != null) {
+            scId = logicEditorActivity.getIntent().getStringExtra("sc_id");
+        }
+        if (scId == null || scId.trim().isEmpty()) scId = getCurrentProjectId();
         ArrayList<HashMap<String, Object>> definitions = getDefinitions(scId);
         String currentClass = null;
 
@@ -141,6 +160,8 @@ public final class JavaManagerBlocks {
         if (file.isDirectory()) {
             File[] children = file.listFiles();
             if (children == null) return;
+            java.util.Arrays.sort(children,
+                    (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
             for (File child : children) collectJavaFiles(child, result, paths);
         } else if (file.isFile() && file.getName().endsWith(".java")) {
             String path;
@@ -153,14 +174,39 @@ public final class JavaManagerBlocks {
         }
     }
 
+    /**
+     * Calculates a content-based fingerprint. Length and lastModified alone can miss
+     * edits when an editor preserves timestamps or replaces a file with same-size data.
+     */
     private static long calculateSignature(ArrayList<File> files) {
         long value = 1125899906842597L;
         for (File file : files) {
             value = value * 31 + file.getAbsolutePath().hashCode();
-            value = value * 31 + file.lastModified();
             value = value * 31 + file.length();
+            value = value * 31 + file.lastModified();
+            value = value * 31 + calculateFileHash(file);
         }
         return value;
+    }
+
+    private static long calculateFileHash(File file) {
+        try (FileInputStream input = new FileInputStream(file)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                digest.update(buffer, 0, read);
+            }
+            byte[] hash = digest.digest();
+            long value = 0L;
+            for (int i = 0; i < Math.min(8, hash.length); i++) {
+                value = (value << 8) | (hash[i] & 0xffL);
+            }
+            return value;
+        } catch (Exception ignored) {
+            // A failed read must not silently reuse a cache entry.
+            return file.lastModified() ^ file.length() ^ System.nanoTime();
+        }
     }
 
     private static void addJavaFileBlocks(
@@ -212,6 +258,7 @@ public final class JavaManagerBlocks {
             ArrayList<String> specParts = new ArrayList<>();
             ArrayList<String> codeArgs = new ArrayList<>();
             ArrayList<String> signatureParts = new ArrayList<>();
+            int socketIndex = 0;
             boolean supported = true;
 
             if (!paramsText.isEmpty()) {
@@ -237,7 +284,8 @@ public final class JavaManagerBlocks {
                     }
                     specParts.add(parameter.name + " " + placeholder);
                     // Keep the original Java parameter position for Sketchware's %N$s tokens.
-                    codeArgs.add(codeArgForParam(parameter.type, parameterIndex + 1));
+                    socketIndex++;
+                    codeArgs.add(codeArgForParam(parameter.type, socketIndex));
                     signatureParts.add(parameter.type);
                 }
             }
@@ -343,7 +391,7 @@ public final class JavaManagerBlocks {
 
     private static boolean hasAccessibleContextConstructor(String source, String className) {
         Matcher constructors = Pattern.compile(
-                "(?m)\\b(public|protected)?\\s*" + Pattern.quote(className)
+                "(?m)\\bpublic\\s*" + Pattern.quote(className)
                         + "\\s*\\(\\s*(?:final\\s+)?(?:[\\w.$]+\\.)?Context\\s+[\\w$]+\\s*\\)"
                         + "\\s*(?:throws\\s+[\\w.$,\\s]+)?\\{")
                 .matcher(source);
@@ -374,7 +422,7 @@ public final class JavaManagerBlocks {
             case "ArrayList<HashMap<String,Object>>":
                 return "l";
     
-            default: return "v";
+            default: return null;
         }
     }
 
