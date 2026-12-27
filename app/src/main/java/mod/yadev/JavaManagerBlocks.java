@@ -294,7 +294,11 @@ public final class JavaManagerBlocks {
             String blockType = blockTypeForReturn(returnType);
             if (blockType == null) continue;
 
-            String signature = signatureParts.isEmpty() ? "" : "_" + joinStrings(signatureParts, "_");
+            // Include the normalized parameter types in the ID. Keep sanitization
+            // deterministic so overloads remain distinct even with qualified/generic types.
+            String signature = signatureParts.isEmpty()
+                    ? "_noargs"
+                    : "_" + joinStrings(signatureParts, "_");
             String blockName = (BLOCK_PREFIX + fullClassName + "_" + methodName + signature)
                     .replaceAll("[^A-Za-z0-9_]", "_");
             if (!addedNames.add(blockName)) continue;
