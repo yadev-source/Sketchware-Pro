@@ -389,13 +389,20 @@ public final class JavaManagerBlocks {
             }
 
             if (resolved == null) {
+                boolean usedAsParameter = false;
                 for (String raw : parameters) {
                     ParsedParameter parameter = parseParameter(raw);
-                    if (parameter == null || !parameter.type.equals(variableName)) continue;
-                    // Infer only from a directly supported bound supplied by the method signature.
-                    // The source declaration does not provide a concrete runtime type, so String is
-                    // deliberately not assumed. Unbounded T stays unsupported unless bounded.
-                    break;
+                    if (parameter != null && parameter.type.equals(variableName)) {
+                        usedAsParameter = true;
+                        break;
+                    }
+                }
+
+                // An unbounded type variable has no concrete type in Java source.
+                // For the common identity-style method (<T> T method(T value)),
+                // expose a String socket. Java infers T=String at the generated call.
+                if (usedAsParameter && normalizeType(returnType).equals(variableName)) {
+                    resolved = "String";
                 }
             }
             if (resolved != null) result.put(variableName, resolved);
