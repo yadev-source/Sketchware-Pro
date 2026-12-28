@@ -236,6 +236,7 @@ public final class JavaManagerBlocks {
         Pattern methodPattern = Pattern.compile(
                 "\\bpublic\\s+" +
                 "((?:(?:static|final|synchronized|native|strictfp|abstract|default)\\s+)*)" +
+                "(?:<([^<>]+)>\\s*)?" +
                 "([\\w.$<>?,\\[\\] ]+?)\\s+" +
                 "(\\w+)\\s*\\(([^)]*)\\)\\s*" +
                 "(?:throws\\s+[\\w.$,\\s]+)?[\\{;]"
@@ -244,9 +245,10 @@ public final class JavaManagerBlocks {
 
         while (matcher.find()) {
             String modifiers = matcher.group(1) == null ? "" : matcher.group(1);
-            String returnType = normalizeType(matcher.group(2));
-            String methodName = matcher.group(3);
-            String paramsText = matcher.group(4).trim();
+            String genericDeclaration = matcher.group(2);
+            String returnType = normalizeType(matcher.group(3));
+            String methodName = matcher.group(4);
+            String paramsText = matcher.group(5).trim();
 
             // Constructors are not methods.
             if (methodName.equals(className)) continue;
@@ -261,6 +263,8 @@ public final class JavaManagerBlocks {
             int socketIndex = 0;
             boolean supported = true;
 
+            Map<String, String> genericTypes = resolveGenericTypes(
+                    genericDeclaration, returnType, paramsText);
             if (!paramsText.isEmpty()) {
                 ArrayList<String> rawParameters = splitParams(paramsText);
                 for (int parameterIndex = 0; parameterIndex < rawParameters.size(); parameterIndex++) {
@@ -269,6 +273,7 @@ public final class JavaManagerBlocks {
                         supported = false;
                         break;
                     }
+                    parameter = resolveGenericParameter(parameter, genericTypes);
 
                     // Context is supplied by the generated Activity; it is not a user socket.
                     if (isContextType(parameter.type)) {
@@ -291,6 +296,7 @@ public final class JavaManagerBlocks {
             }
             if (!supported) continue;
 
+            returnType = resolveGenericType(returnType, genericTypes);
             String blockType = blockTypeForReturn(returnType);
             if (blockType == null) continue;
 
@@ -355,6 +361,62 @@ public final class JavaManagerBlocks {
                         + Pattern.quote(className) + "\\b").matcher(source).find()
                 && Pattern.compile("\\bpublic\\s+(?:(?:final)\\s+)*class\\s+"
                         + Pattern.quote(className) + "\\b").matcher(source).find();
+    }
+
+    /**
+     * Resolves simple method type variables from their declared parameter types.
+     * Example: <T> T getValue(T value) maps T to a supported input type when possible.
+     * Bounded variables are accepted only when their bound is itself supported.
+     */
+    private static Map<String, String> resolveGenericTypes(
+            String declaration, String returnType, String paramsText) {
+        Map<String, String> result = new HashMap<>();
+        if (declaration == null || declaration.trim().isEmpty()) return result;
+
+        ArrayList<String> variables = splitParams(declaration);
+        ArrayList<String> parameters = paramsText == null || paramsText.trim().isEmpty()
+                ? new ArrayList<String>() : splitParams(paramsText);
+
+        for (String variable : variables) {
+            String[] parts = variable.trim().split("\\s+extends\\s+", 2);
+            String variableName = parts[0].trim();
+            if (!variableName.matches("[A-Za-z_$][\\w$]*")) continue;
+
+            String resolved = null;
+            if (parts.length == 2) {
+                String bound = normalizeType(parts[1]);
+                if (isSupportedGenericType(bound)) resolved = bound;
+            }
+
+            if (resolved == null) {
+                for (String raw : parameters) {
+                    ParsedParameter parameter = parseParameter(raw);
+                    if (parameter == null || !parameter.type.equals(variableName)) continue;
+                    // Infer only from a directly supported bound supplied by the method signature.
+                    // The source declaration does not provide a concrete runtime type, so String is
+                    // deliberately not assumed. Unbounded T stays unsupported unless bounded.
+                    break;
+                }
+            }
+            if (resolved != null) result.put(variableName, resolved);
+        }
+        return result;
+    }
+
+    private static ParsedParameter resolveGenericParameter(
+            ParsedParameter parameter, Map<String, String> genericTypes) {
+        String resolved = resolveGenericType(parameter.type, genericTypes);
+        return resolved.equals(parameter.type)
+                ? parameter : new ParsedParameter(resolved, parameter.name);
+    }
+
+    private static String resolveGenericType(String type, Map<String, String> genericTypes) {
+        String resolved = genericTypes.get(type);
+        return resolved == null ? type : resolved;
+    }
+
+    private static boolean isSupportedGenericType(String type) {
+        return specPlaceholderForParam(type) != null && blockTypeForReturn(type) != null;
     }
 
     private static final class ParsedParameter {
