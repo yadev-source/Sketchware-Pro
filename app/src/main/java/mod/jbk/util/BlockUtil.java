@@ -52,6 +52,17 @@ public class BlockUtil {
             case 'b', 'd', 's' ->
                     new Rs(context, id, spec.substring(3), Character.toString(type), opCode);
             case 'm' -> {
+                String menuType = spec.substring(3);
+
+                // Project-class sockets use "%m.<fully.qualified.Type>".
+                // Preserve the whole FQN as the variable block typeName instead
+                // of splitting it at its package separators.
+                if (isQualifiedTypeName(menuType)) {
+                    String simpleName =
+                            menuType.substring(menuType.lastIndexOf('.') + 1);
+                    yield new Rs(context, id, simpleName, "v", menuType, opCode);
+                }
+
                 String specLast = spec.substring(spec.lastIndexOf(".") + 1);
                 String specFirst = spec.substring(spec.indexOf(".") + 1, spec.lastIndexOf("."));
                 yield new Rs(context, id, specLast, kq.a(specFirst), kq.b(specFirst), opCode);
@@ -59,4 +70,9 @@ public class BlockUtil {
             default -> null;
         };
     }
+    private static boolean isQualifiedTypeName(String value) {
+        return value != null
+                && value.matches("(?:[A-Za-z_$][\\\\w$]*\\\\.)+[A-Za-z_$][\\\\w$]*");
+    }
+
 }
