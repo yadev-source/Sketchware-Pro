@@ -72,7 +72,7 @@ public class BlockUtil {
     }
     private static boolean isQualifiedTypeName(String value) {
         return value != null
-                && value.matches("(?:[A-Za-z_$][\\\\w$]*\\\\.)+[A-Za-z_$][\\\\w$]*");
+                && value.matches("(?:[A-Za-z_$][\\w$]*\\\\.)+[A-Za-z_$][\\\\w$]*");
     }
 
 }
