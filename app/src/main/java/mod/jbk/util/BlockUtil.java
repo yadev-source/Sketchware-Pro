@@ -58,13 +58,23 @@ public class BlockUtil {
                 if (spec.charAt(2) != '.' || spec.length() == 3) yield null;
                 String menuType = spec.substring(3);
 
-                // Project-class sockets use "%m.<fully.qualified.Type>".
-                // Preserve the whole FQN as the variable block typeName instead
-                // of splitting it at its package separators.
+                // Java Manager method sockets carry only the FQN:
+                // "%m.sample.Animal".
                 if (isQualifiedTypeName(menuType)) {
                     String simpleName =
                             menuType.substring(menuType.lastIndexOf('.') + 1);
                     yield new Rs(context, id, simpleName, "v", menuType, opCode);
+                }
+
+                // More Block declarations append the parameter name:
+                // "%m.sample.Animal.animal". Split only the final segment.
+                int lastSeparator = menuType.lastIndexOf('.');
+                if (lastSeparator > 0) {
+                    String candidateType = menuType.substring(0, lastSeparator);
+                    if (isQualifiedTypeName(candidateType)) {
+                        String variableName = menuType.substring(lastSeparator + 1);
+                        yield new Rs(context, id, variableName, "v", candidateType, opCode);
+                    }
                 }
 
                 String specLast = spec.substring(spec.lastIndexOf(".") + 1);
@@ -75,7 +85,7 @@ public class BlockUtil {
         };
     }
 
-    static boolean isQualifiedTypeName(String value) {
+    public static boolean isQualifiedTypeName(String value) {
         if (value == null || value.isEmpty()) return false;
 
         int segmentStart = 0;
