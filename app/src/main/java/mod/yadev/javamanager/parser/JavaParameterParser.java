@@ -134,7 +134,7 @@ public final class JavaParameterParser {
         String type = value == null ? "" : value.trim();
         type = type.replaceAll("\\s*\\[\\s*\\]", "[]");
         type = type.replaceAll("\\s+", " ");
-        type = JavaSourceParser.normalizeType(type);
+        // Preserve package qualification until JavaTypeResolver has inspected imports.
         return type.replace("...", "[]");
     }
 }
