@@ -78,7 +78,7 @@ public final class JavaClassParser {
 
     private static boolean hasAccessibleNoArgConstructor(String source, String className) {
         Matcher matcher = Pattern.compile(
-                "(?m)\\b(public|protected|private)?\\s*"
+                "(?m)\\b(public|protected|private)?\\s*(?:<[^>{}]*>\\s*)?"
                 + Pattern.quote(className)
                 + "\\s*(?:<[^>{}]*>\\s*)?\\(([^)]*)\\)"
                 + "\\s*(?:throws\\s+[\\w.$,\\s]+)?\\{")
@@ -97,7 +97,7 @@ public final class JavaClassParser {
 
     private static boolean hasAccessibleContextConstructor(String source, String className) {
         Matcher matcher = Pattern.compile(
-                "(?m)\\b(public|protected)?\\s*" + Pattern.quote(className)
+                "(?m)\\b(public|protected)?\\s*(?:<[^>{}]*>\\s*)?" + Pattern.quote(className)
                 + "\\s*(?:<[^>{}]*>\\s*)?\\(\\s*(?:final\\s+)?"
                 + "(?:[\\w.$]+\\.)?Context\\s+[\\w$]+\\s*\\)"
                 + "\\s*(?:throws\\s+[\\w.$,\\s]+)?\\{")
