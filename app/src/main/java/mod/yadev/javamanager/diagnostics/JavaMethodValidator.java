@@ -16,7 +16,8 @@ public final class JavaMethodValidator {
 
     /**
      * Returns null when the method is eligible for block generation.
-     * Otherwise returns one actionable diagnostic explaining the first blocker.
+     * Constructor availability is deliberately not checked: instance methods
+     * now receive an existing project object through a receiver socket.
      */
     public static JavaMethodDiagnostic validate(
             String sourceFile,
@@ -30,20 +31,6 @@ public final class JavaMethodValidator {
         }
 
         String methodName = method.getMethodName();
-        if (method.isAbstract()) {
-            return diagnostic("ABSTRACT_METHOD", sourceFile, className, methodName,
-                    "Abstract methods do not have an executable implementation.");
-        }
-
-        if (!method.isStatic()
-                && !canCreateDefaultInstance
-                && !canCreateContextInstance) {
-            return diagnostic("INSTANCE_CONSTRUCTOR_UNAVAILABLE",
-                    sourceFile, className, methodName,
-                    "Instance method cannot be called because the class has neither "
-                            + "a supported no-argument constructor nor a Context constructor.");
-        }
-
         List<JavaParameterParser.ParameterInfo> parameters = method.getParameters();
         for (int i = 0; i < parameters.size(); i++) {
             JavaParameterParser.ParameterInfo parameter = parameters.get(i);
