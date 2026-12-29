@@ -1,7 +1,6 @@
 package mod.yadev.javamanager.resolver;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +23,6 @@ public final class JavaTypeResolver {
             "String", "CharSequence", "Boolean", "Byte", "Short", "Integer",
             "Long", "Float", "Double", "Number", "Object"
     };
-    private static final String[] JAVA_UTIL = {
-            "List", "ArrayList", "Map", "HashMap"
-    };
-
     private final String packageName;
     private final Map<String, String> explicitImports = new HashMap<>();
     private final List<String> wildcardImports = new ArrayList<>();
