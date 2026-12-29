@@ -4,7 +4,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import mod.yadev.javamanager.parser.JavaSourceParser;
 
 /**
  * Central registry for Java-to-Sketchware type mappings used by Java Manager.
