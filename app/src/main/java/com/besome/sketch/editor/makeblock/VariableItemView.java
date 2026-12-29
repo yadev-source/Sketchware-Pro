@@ -17,10 +17,13 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import a.a.a.kq;
 import a.a.a.mB;
 import a.a.a.wB;
+import mod.yadev.javamanager.resolver.JavaProjectClassIndex;
+import mod.yadev.javamanager.resolver.JavaTypeResolver;
 import pro.sketchware.R;
 import pro.sketchware.databinding.VarTypeItemBinding;
 import pro.sketchware.databinding.VarTypeSelectorDialogBinding;
@@ -31,14 +34,19 @@ public class VariableItemView extends LinearLayout {
     private ArrayList<VariableItem> variableItems;
     private ArrayList<VariableItem> viewsVariableList;
     private ArrayList<VariableItem> componentsVariableList;
+    private ArrayList<VariableItem> projectClassVariableList;
     private VariableItem selectedVariableItem;
 
     private TextView tvPreview;
     private AlertDialog dialog;
 
     public VariableItemView(Activity activity) {
+        this(activity, null);
+    }
+
+    public VariableItemView(Activity activity, JavaTypeResolver projectTypeResolver) {
         super(activity);
-        initialize(activity);
+        initialize(activity, projectTypeResolver);
     }
 
     private void setPreview(VariableItem variableItem) {
@@ -62,6 +70,11 @@ public class VariableItemView extends LinearLayout {
 
             default:
                 type = kq.b(name);
+        }
+
+        if (BlockUtil.isQualifiedTypeName(name)) {
+            int separator = name.lastIndexOf('.');
+            type = name.substring(separator + 1) + " (" + name + ")";
         }
 
         switch (name) {
@@ -124,15 +137,17 @@ public class VariableItemView extends LinearLayout {
         componentsVariableList.add(new VariableItem("m", "notification", R.drawable.widget_notification));
     }
 
-    private void initialize(Activity activity) {
+    private void initialize(Activity activity, JavaTypeResolver projectTypeResolver) {
         wB.a(activity, this, R.layout.var_type_spinner);
         tvPreview = findViewById(R.id.tv_preview);
         variableItems = new ArrayList<>();
         viewsVariableList = new ArrayList<>();
         componentsVariableList = new ArrayList<>();
+        projectClassVariableList = new ArrayList<>();
         initializeVariableItems();
         initializeViewsItems();
         initializeComponentItems();
+        initializeProjectClassItems(projectTypeResolver);
         setPreview(variableItems.get(0));
 
         findViewById(R.id.container).setOnClickListener(view -> {
@@ -155,7 +170,9 @@ public class VariableItemView extends LinearLayout {
         binding.list.setLayoutManager(new LinearLayoutManager(activity));
         binding.list.setAdapter(adapter);
 
-        adapter.setData(variableItems);
+        ArrayList<VariableItem> allVariables = new ArrayList<>(variableItems);
+        allVariables.addAll(projectClassVariableList);
+        adapter.setData(allVariables);
         adapter.notifyDataSetChanged();
 
         binding.navRail.setOnItemSelectedListener(
@@ -163,7 +180,10 @@ public class VariableItemView extends LinearLayout {
                     int itemId = item.getItemId();
                     if (itemId == R.id.variables) {
                         // variables list
-                        adapter.setData(variableItems);
+                        ArrayList<VariableItem> allVariables =
+                                new ArrayList<>(variableItems);
+                        allVariables.addAll(projectClassVariableList);
+                        adapter.setData(allVariables);
                     } else if (itemId == R.id.views) {
                         // views list
                         adapter.setData(viewsVariableList);
@@ -188,6 +208,17 @@ public class VariableItemView extends LinearLayout {
         variableItems.add(new VariableItem("m", "listInt", R.drawable.ic_list_color_48dp));
         variableItems.add(new VariableItem("m", "listStr", R.drawable.ic_list_color_48dp));
         variableItems.add(new VariableItem("m", "listMap", R.drawable.ic_list_color_48dp));
+    }
+
+    private void initializeProjectClassItems(JavaTypeResolver resolver) {
+        if (resolver == null) return;
+
+        List<JavaProjectClassIndex.ClassEntry> classes = resolver.getProjectClasses();
+        for (JavaProjectClassIndex.ClassEntry entry : classes) {
+            if (entry == null || entry.fullName == null || entry.fullName.isEmpty()) continue;
+            projectClassVariableList.add(new VariableItem(
+                    "m", entry.fullName, R.drawable.ic_map_color_48dp));
+        }
     }
 
     private void initializeViewsItems() {
