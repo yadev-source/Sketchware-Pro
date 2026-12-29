@@ -76,7 +76,8 @@ public class MakeBlockActivity extends BaseAppCompatActivity {
                 }
             }
         });
-        makeBlock = new MoreBlockBuilderView(this);
+        makeBlock = new MoreBlockBuilderView(
+                this, sc_id, project == null ? null : project.getJavaName());
         makeBlock.setFuncNameValidator(jC.a(sc_id).a(project));
         LinearLayout makeBlock = findViewById(R.id.makeblock_view);
         makeBlock.addView(this.makeBlock);
