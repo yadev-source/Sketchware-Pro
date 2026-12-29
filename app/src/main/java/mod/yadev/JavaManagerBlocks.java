@@ -202,6 +202,12 @@ public final class JavaManagerBlocks {
             if (source == null || source.trim().isEmpty()) continue;
             index.addParsedSource(source, file.getName(), file.getAbsolutePath());
         }
+        // Resolve extends/implements only after every project class is indexed.
+        for (File file : files) {
+            String source = FileUtil.readFile(file.getAbsolutePath());
+            if (source == null || source.trim().isEmpty()) continue;
+            index.addDeclaredRelationships(source, file.getName());
+        }
         return index;
     }
 
