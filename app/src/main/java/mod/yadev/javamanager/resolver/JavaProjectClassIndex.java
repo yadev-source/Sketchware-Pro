@@ -1,0 +1,137 @@
+package mod.yadev.javamanager.resolver;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import mod.yadev.javamanager.parser.JavaClassParser;
+
+/**
+ * Project-wide index of Java classes and their source dependencies.
+ *
+ * The index is built once for a project scan and shared by every per-file
+ * JavaTypeResolver. It does not attempt to resolve classes from external
+ * libraries or Android framework bytecode.
+ */
+public final class JavaProjectClassIndex {
+
+    public static final class ClassEntry {
+        public final String packageName;
+        public final String simpleName;
+        public final String fullName;
+        public final String sourcePath;
+
+        private ClassEntry(String packageName, String simpleName,
+                String fullName, String sourcePath) {
+            this.packageName = safe(packageName);
+            this.simpleName = safe(simpleName);
+            this.fullName = safe(fullName);
+            this.sourcePath = safe(sourcePath);
+        }
+    }
+
+    private final Map<String, ClassEntry> byFullName = new HashMap<>();
+    private final Map<String, List<ClassEntry>> bySimpleName = new HashMap<>();
+    private final Map<String, Set<String>> dependencies = new HashMap<>();
+
+    public void addClass(String packageName, String simpleName,
+            String fullName, String sourcePath) {
+        if (isEmpty(simpleName) || isEmpty(fullName)) return;
+        ClassEntry entry = new ClassEntry(packageName, simpleName, fullName, sourcePath);
+        ClassEntry previous = byFullName.put(fullName, entry);
+        if (previous != null) removeSimpleEntry(previous);
+
+        List<ClassEntry> entries = bySimpleName.get(simpleName);
+        if (entries == null) {
+            entries = new ArrayList<>();
+            bySimpleName.put(simpleName, entries);
+        }
+        entries.add(entry);
+    }
+
+    public void addParsedSource(String source, String fileName, String sourcePath) {
+        JavaClassParser.ClassInfo info = JavaClassParser.parse(source, fileName);
+        if (info != null) {
+            addClass(info.packageName, info.className, info.fullClassName, sourcePath);
+        }
+    }
+
+    /** Returns the class in the exact package, or null if it is not indexed. */
+    public ClassEntry findInPackage(String packageName, String simpleName) {
+        String fullName = isEmpty(packageName)
+                ? simpleName : packageName + "." + simpleName;
+        return byFullName.get(fullName);
+    }
+
+    public ClassEntry findByFullName(String fullName) {
+        return byFullName.get(fullName);
+    }
+
+    /**
+     * Resolves a simple name only when it identifies exactly one project class.
+     * Returns null for both missing and ambiguous names.
+     */
+    public ClassEntry findUniqueBySimpleName(String simpleName) {
+        List<ClassEntry> entries = bySimpleName.get(simpleName);
+        return entries != null && entries.size() == 1 ? entries.get(0) : null;
+    }
+
+    /** Returns all indexed classes with the requested simple name. */
+    public List<ClassEntry> findAllBySimpleName(String simpleName) {
+        List<ClassEntry> entries = bySimpleName.get(simpleName);
+        return entries == null
+                ? Collections.<ClassEntry>emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(entries));
+    }
+
+    public boolean containsFullName(String fullName) {
+        return byFullName.containsKey(fullName);
+    }
+
+    /** Records a directed dependency from a source class to a project class. */
+    public void addDependency(String fromClass, String toClass) {
+        if (isEmpty(fromClass) || isEmpty(toClass) || fromClass.equals(toClass)
+                || !byFullName.containsKey(fromClass)
+                || !byFullName.containsKey(toClass)) return;
+        Set<String> targets = dependencies.get(fromClass);
+        if (targets == null) {
+            targets = new LinkedHashSet<>();
+            dependencies.put(fromClass, targets);
+        }
+        targets.add(toClass);
+    }
+
+    public List<String> getDependencies(String fullClassName) {
+        Set<String> values = dependencies.get(fullClassName);
+        if (values == null) return Collections.emptyList();
+        return Collections.unmodifiableList(new ArrayList<>(values));
+    }
+
+    public Map<String, List<String>> getDependencySnapshot() {
+        Map<String, List<String>> copy = new HashMap<>();
+        for (Map.Entry<String, Set<String>> entry : dependencies.entrySet()) {
+            copy.put(entry.getKey(),
+                    Collections.unmodifiableList(new ArrayList<>(entry.getValue())));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private void removeSimpleEntry(ClassEntry entry) {
+        List<ClassEntry> entries = bySimpleName.get(entry.simpleName);
+        if (entries == null) return;
+        entries.remove(entry);
+        if (entries.isEmpty()) bySimpleName.remove(entry.simpleName);
+    }
+
+    private static boolean isEmpty(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+
+    private static String safe(String value) {
+        return value == null ? "" : value;
+    }
+}
