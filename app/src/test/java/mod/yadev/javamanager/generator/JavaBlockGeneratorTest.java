@@ -68,6 +68,25 @@ public class JavaBlockGeneratorTest {
     }
 
     @Test
+    public void usesEncodedFqnWhenProjectClassesShareSimpleName() {
+        JavaProjectClassIndex index = new JavaProjectClassIndex();
+        index.addClass("one", "Animal", "one.Animal", "one/Animal.java");
+        index.addClass("two", "Animal", "two.Animal", "two/Animal.java");
+
+        JavaMethodInfo method = new JavaMethodInfo(
+                "public", "void", "feed", Collections.emptyList());
+        JavaMethodSignature signature = new JavaMethodSignature(
+                "one.Animal", "feed", Collections.emptyList());
+
+        HashMap<String, Object> definition = JavaBlockGenerator.generate(
+                "Animal", "one.Animal", method, false, false,
+                "java_method_feed", signature, "", index);
+
+        assertNotNull(definition);
+        assertEquals("Animal.feed this %m.one~Animal", definition.get("spec"));
+    }
+
+    @Test
     public void instanceMethodSupportsContextParameterWithoutCreatingReceiver() {
         JavaProjectClassIndex index = new JavaProjectClassIndex();
         index.addClass("sample", "Animal", "sample.Animal", "Animal.java");
