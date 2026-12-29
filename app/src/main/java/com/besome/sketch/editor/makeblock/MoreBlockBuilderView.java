@@ -27,6 +27,8 @@ import mod.hey.studios.moreblock.MoreblockValidator;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import mod.hey.studios.util.Helper;
 import mod.jbk.util.BlockUtil;
+import mod.yadev.JavaManagerBlocks;
+import mod.yadev.javamanager.resolver.JavaTypeResolver;
 import pro.sketchware.R;
 import pro.sketchware.databinding.MakeBlockLayoutBinding;
 import pro.sketchware.lib.base.BaseTextWatcher;
@@ -34,7 +36,8 @@ import pro.sketchware.lib.base.BaseTextWatcher;
 @SuppressLint("ViewConstructor")
 public class MoreBlockBuilderView extends LinearLayout {
 
-    private static final Pattern CUSTOM_VARIABLE_PATTERN = Pattern.compile("[mldb]\\.[a-zA-Z]+");
+    private static final Pattern CUSTOM_VARIABLE_PATTERN = Pattern.compile(
+            "[mldb]\\.(?:[A-Za-z_$][\\w$]*\\.)*[A-Za-z_$][\\w$]*");
     private final ArrayList<Pair<String, String>> variablesSpecAndNamePair = new ArrayList<>();
     private boolean customVariableInvalid;
     private Activity activity;
@@ -47,15 +50,23 @@ public class MoreBlockBuilderView extends LinearLayout {
     private MakeBlockLayoutBinding binding;
 
     public MoreBlockBuilderView(Activity activity) {
-        super(activity);
-        initialize(activity);
+        this(activity, null);
     }
 
-    private void initialize(Activity activity) {
+    public MoreBlockBuilderView(Activity activity, String scId, String javaName) {
+        this(activity, JavaManagerBlocks.createProjectTypeResolver(scId, javaName));
+    }
+
+    private MoreBlockBuilderView(Activity activity, JavaTypeResolver projectTypeResolver) {
+        super(activity);
+        initialize(activity, projectTypeResolver);
+    }
+
+    private void initialize(Activity activity, JavaTypeResolver projectTypeResolver) {
         this.activity = activity;
         binding = MakeBlockLayoutBinding.inflate(activity.getLayoutInflater(), this, true);
         initRefresh();
-        addVariable = new VariableItemView(activity);
+        addVariable = new VariableItemView(activity, projectTypeResolver);
         binding.varTypeSpinner.addView(addVariable);
         blockNameValidator = new MoreblockValidator(activity, binding.tiName, uq.b, uq.a(), new ArrayList<>());
         labelTextValidator = new ZB(activity, binding.tiLabel, uq.b, uq.a(), new ArrayList<>());
