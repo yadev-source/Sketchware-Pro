@@ -92,6 +92,23 @@ public final class JavaProjectClassIndex {
         return byFullName.containsKey(fullName);
     }
 
+    public boolean containsProjectTypeReference(String typeExpression) {
+        if (isEmpty(typeExpression)) return false;
+        for (String candidate : byFullName.keySet()) {
+            int offset = typeExpression.indexOf(candidate);
+            while (offset >= 0) {
+                int end = offset + candidate.length();
+                boolean left = offset == 0
+                        || !Character.isJavaIdentifierPart(typeExpression.charAt(offset - 1));
+                boolean right = end == typeExpression.length()
+                        || !Character.isJavaIdentifierPart(typeExpression.charAt(end));
+                if (left && right) return true;
+                offset = typeExpression.indexOf(candidate, offset + 1);
+            }
+        }
+        return false;
+    }
+
     /** Records a directed dependency from a source class to a project class. */
     public void addDependency(String fromClass, String toClass) {
         if (isEmpty(fromClass) || isEmpty(toClass) || fromClass.equals(toClass)
