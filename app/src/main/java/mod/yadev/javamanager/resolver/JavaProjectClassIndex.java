@@ -41,6 +41,9 @@ public final class JavaProjectClassIndex {
     private final Map<String, ClassEntry> byFullName = new HashMap<>();
     private final Map<String, List<ClassEntry>> bySimpleName = new HashMap<>();
     private final Map<String, Set<String>> dependencies = new HashMap<>();
+    // Direct superclass and interface edges only; dependencies also contains
+    // ordinary field/method references and must not be used for assignability.
+    private final Map<String, Set<String>> supertypes = new HashMap<>();
 
     public void addClass(String packageName, String simpleName,
             String fullName, String sourcePath) {
@@ -86,7 +89,7 @@ public final class JavaProjectClassIndex {
                 "\\bextends\\s+([\\w.$]+(?:\\s*<[^{};]+>)?)").matcher(header);
         if (parent.find()) {
             String resolved = resolver.resolveType(parent.group(1));
-            if (resolved != null) addTypeDependencies(info.fullClassName, resolved);
+            if (resolved != null) addSupertype(info.fullClassName, resolved);
         }
 
         Matcher interfaces = Pattern.compile("\\bimplements\\s+([\\s\\S]+)$").matcher(header);
@@ -98,7 +101,7 @@ public final class JavaProjectClassIndex {
             }
             for (String item : JavaParameterParser.split(interfaceList)) {
                 String resolved = resolver.resolveType(item.trim());
-                if (resolved != null) addTypeDependencies(info.fullClassName, resolved);
+                if (resolved != null) addSupertype(info.fullClassName, resolved);
             }
         }
     }
@@ -150,6 +153,65 @@ public final class JavaProjectClassIndex {
             }
         }
         return false;
+    }
+
+    /** Records a direct superclass or implemented project interface. */
+    public void addSupertype(String childClass, String parentType) {
+        if (isEmpty(childClass) || isEmpty(parentType)) return;
+        String parent = parentType.replaceAll("\\s+", "");
+        int genericStart = parent.indexOf('<');
+        if (genericStart >= 0) parent = parent.substring(0, genericStart);
+        while (parent.endsWith("[]")) {
+            parent = parent.substring(0, parent.length() - 2);
+        }
+        if (childClass.equals(parent)
+                || !byFullName.containsKey(childClass)
+                || !byFullName.containsKey(parent)) return;
+        Set<String> values = supertypes.get(childClass);
+        if (values == null) {
+            values = new LinkedHashSet<>();
+            supertypes.put(childClass, values);
+        }
+        values.add(parent);
+    }
+
+    /**
+     * Returns whether an instance of actualType can be assigned to expectedType
+     * through the project's extends/implements graph. Equality is assignable.
+     */
+    public boolean isAssignableTo(String actualType, String expectedType) {
+        if (isEmpty(actualType) || isEmpty(expectedType)) return false;
+        String actual = eraseType(actualType);
+        String expected = eraseType(expectedType);
+        if (actual.equals(expected)) return true;
+        if (!byFullName.containsKey(actual) || !byFullName.containsKey(expected)) {
+            return false;
+        }
+
+        Set<String> visited = new LinkedHashSet<>();
+        ArrayList<String> pending = new ArrayList<>();
+        pending.add(actual);
+        while (!pending.isEmpty()) {
+            String current = pending.remove(pending.size() - 1);
+            if (!visited.add(current)) continue;
+            Set<String> parents = supertypes.get(current);
+            if (parents == null) continue;
+            for (String parent : parents) {
+                if (expected.equals(parent)) return true;
+                if (!visited.contains(parent)) pending.add(parent);
+            }
+        }
+        return false;
+    }
+
+    private static String eraseType(String type) {
+        String value = type.replaceAll("\\s+", "");
+        int genericStart = value.indexOf('<');
+        if (genericStart >= 0) value = value.substring(0, genericStart);
+        while (value.endsWith("[]")) {
+            value = value.substring(0, value.length() - 2);
+        }
+        return value;
     }
 
     /** Records a directed dependency from a source class to a project class. */
