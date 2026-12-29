@@ -15,6 +15,8 @@ import pro.sketchware.utility.FilePathUtil;
 import pro.sketchware.utility.FileUtil;
 import mod.yadev.javamanager.parser.JavaClassParser;
 import mod.yadev.javamanager.parser.JavaMethodParser;
+import mod.yadev.javamanager.model.JavaMethodInfo;
+import mod.yadev.javamanager.model.JavaMethodSignature;
 import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.parser.JavaSourceParser;
 import mod.yadev.javamanager.types.JavaTypeInfo;
@@ -120,7 +122,7 @@ public final class JavaManagerBlocks {
         }
 
         ArrayList<HashMap<String, Object>> definitions = new ArrayList<>();
-        Set<String> addedNames = new HashSet<>();
+        Map<String, String> addedNames = new HashMap<>();
         for (File file : files) {
             addJavaFileBlocks(file, definitions, addedNames);
         }
@@ -170,7 +172,7 @@ public final class JavaManagerBlocks {
     private static void addJavaFileBlocks(
             File file,
             ArrayList<HashMap<String, Object>> blocks,
-            Set<String> addedNames) {
+            Map<String, String> addedNames) {
         String source = FileUtil.readFile(file.getAbsolutePath());
         if (source == null || source.trim().isEmpty()) return;
 
@@ -183,72 +185,104 @@ public final class JavaManagerBlocks {
         boolean canCreateDefaultInstance = classInfo.canCreateDefaultInstance;
         boolean canCreateContextInstance = classInfo.canCreateContextInstance;
 
-        for (JavaMethodParser.MethodInfo method : JavaMethodParser.parse(clean)) {
-            String returnType = method.returnType;
-            String methodName = method.methodName;
-            String paramsText = method.parametersText;
+        for (JavaMethodParser.MethodInfo parsedMethod : JavaMethodParser.parse(clean)) {
+            if (parsedMethod.methodName.equals(className)) continue;
+            if (parsedMethod.isAbstract()) continue;
 
-            // Constructors are not methods.
-            if (methodName.equals(className)) continue;
-            if (method.isAbstract()) continue;
+            ArrayList<JavaParameterParser.ParameterInfo> parsedParameters = new ArrayList<>();
+            ArrayList<String> signatureParts = new ArrayList<>();
+            boolean supported = true;
+
+            if (!parsedMethod.parametersText.isEmpty()) {
+                ArrayList<String> rawParameters =
+                        JavaParameterParser.split(parsedMethod.parametersText);
+                for (String rawParameter : rawParameters) {
+                    JavaParameterParser.ParameterInfo parameter =
+                            JavaParameterParser.parse(rawParameter);
+                    if (parameter == null) {
+                        supported = false;
+                        break;
+                    }
+                    parsedParameters.add(parameter);
+                    signatureParts.add(JavaTypeRegistry.isContextType(parameter.type)
+                            ? "Context" : parameter.type);
+                }
+            }
+            if (!supported) continue;
+
+            JavaMethodInfo method = JavaMethodInfo.from(parsedMethod, parsedParameters);
+            if (method == null) continue;
 
             boolean isStatic = method.isStatic();
             if (!isStatic && !canCreateDefaultInstance && !canCreateContextInstance) continue;
 
             ArrayList<String> specParts = new ArrayList<>();
             ArrayList<String> codeArgs = new ArrayList<>();
-            ArrayList<String> signatureParts = new ArrayList<>();
-            boolean supported = true;
+            for (int parameterIndex = 0;
+                    parameterIndex < method.getParameters().size();
+                    parameterIndex++) {
+                JavaParameterParser.ParameterInfo parameter =
+                        method.getParameters().get(parameterIndex);
 
-            if (!paramsText.isEmpty()) {
-                ArrayList<String> rawParameters = JavaParameterParser.split(paramsText);
-                for (int parameterIndex = 0; parameterIndex < rawParameters.size(); parameterIndex++) {
-                    JavaParameterParser.ParameterInfo parameter =
-                            JavaParameterParser.parse(rawParameters.get(parameterIndex));
-                    if (parameter == null) {
-                        supported = false;
-                        break;
-                    }
-
-                    // Context is supplied by the generated Activity; it is not a user socket.
-                    if (JavaTypeRegistry.isContextType(parameter.type)) {
-                        codeArgs.add("getApplicationContext()");
-                        signatureParts.add("Context");
-                        continue;
-                    }
-
-                    JavaTypeInfo parameterType =
-                            JavaTypeRegistry.forParameterType(parameter.type);
-                    if (parameterType == null) {
-                        supported = false;
-                        break;
-                    }
-
-                    specParts.add(parameter.name + " "
-                            + parameterType.getParameterPlaceholder());
-                    // Keep the original Java parameter position for Sketchware's %N$s tokens.
-                    codeArgs.add(parameterType.formatArgument(parameterIndex + 1));
-                    signatureParts.add(parameter.type);
+                // Context is supplied by the generated Activity; it is not a user socket.
+                if (JavaTypeRegistry.isContextType(parameter.type)) {
+                    codeArgs.add("getApplicationContext()");
+                    continue;
                 }
+
+                JavaTypeInfo parameterType =
+                        JavaTypeRegistry.forParameterType(parameter.type);
+                if (parameterType == null) {
+                    supported = false;
+                    break;
+                }
+
+                specParts.add(parameter.name + " "
+                        + parameterType.getParameterPlaceholder());
+                // Preserve the original Java parameter position for Sketchware's %N$s tokens.
+                codeArgs.add(parameterType.formatArgument(parameterIndex + 1));
             }
             if (!supported) continue;
 
-            JavaTypeInfo returnTypeInfo = JavaTypeRegistry.forReturnType(returnType);
+            JavaTypeInfo returnTypeInfo =
+                    JavaTypeRegistry.forReturnType(method.getReturnType());
             String blockType = returnTypeInfo.getBlockType();
             if (blockType == null) continue;
 
-            String signature = signatureParts.isEmpty() ? "" : "_" + joinStrings(signatureParts, "_");
-            String blockName = (BLOCK_PREFIX + fullClassName + "_" + methodName + signature)
+            JavaMethodSignature signature = new JavaMethodSignature(
+                    fullClassName, method.getMethodName(), signatureParts);
+            String legacySignature = JavaMethodSignature.legacySuffix(signatureParts);
+            String baseBlockName = (BLOCK_PREFIX + fullClassName + "_"
+                    + method.getMethodName() + legacySignature)
                     .replaceAll("[^A-Za-z0-9_]", "_");
-            if (!addedNames.add(blockName)) continue;
 
-            StringBuilder spec = new StringBuilder(className).append(".").append(methodName);
+            String blockName = baseBlockName;
+            String canonicalSignature = signature.getCanonicalKey();
+            String existingSignature = addedNames.get(blockName);
+            if (existingSignature != null) {
+                // Exact duplicate declarations are ignored. Different signatures
+                // receive a deterministic suffix rather than being silently dropped.
+                if (existingSignature.equals(canonicalSignature)) continue;
+                blockName = baseBlockName + signature.getCollisionSuffix();
+                int collisionIndex = 2;
+                while (addedNames.containsKey(blockName)
+                        && !canonicalSignature.equals(addedNames.get(blockName))) {
+                    blockName = baseBlockName + signature.getCollisionSuffix()
+                            + "_" + collisionIndex++;
+                }
+                if (canonicalSignature.equals(addedNames.get(blockName))) continue;
+            }
+            addedNames.put(blockName, canonicalSignature);
+
+            StringBuilder spec = new StringBuilder(className)
+                    .append(".").append(method.getMethodName());
             for (String part : specParts) spec.append(" ").append(part);
 
             String receiver = isStatic ? fullClassName : (canCreateContextInstance
                     ? "new " + fullClassName + "(getApplicationContext())"
                     : "new " + fullClassName + "()");
-            String code = receiver + "." + methodName + "(" + joinStrings(codeArgs, ", ") + ")";
+            String code = receiver + "." + method.getMethodName()
+                    + "(" + joinStrings(codeArgs, ", ") + ")";
             if (" ".equals(blockType)) code += ";";
 
             HashMap<String, Object> map = new HashMap<>();
@@ -261,9 +295,10 @@ public final class JavaManagerBlocks {
             map.put("spec", spec.toString());
             map.put("javaClassName", className);
             map.put("javaFullClassName", fullClassName);
-            map.put("javaMethodName", methodName);
+            map.put("javaMethodName", method.getMethodName());
             map.put("javaStatic", isStatic);
-            map.put("javaSignature", signature);
+            map.put("javaSignature", legacySignature);
+            map.put("javaCanonicalSignature", canonicalSignature);
             blocks.add(map);
         }
     }
