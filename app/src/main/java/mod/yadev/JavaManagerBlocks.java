@@ -198,11 +198,29 @@ public final class JavaManagerBlocks {
             Map<String, String> addedNames,
             ArrayList<JavaMethodDiagnostic> diagnostics) {
         String source = FileUtil.readFile(file.getAbsolutePath());
-        if (source == null || source.trim().isEmpty()) return;
+        if (source == null || source.trim().isEmpty()) {
+            diagnostics.add(new JavaMethodDiagnostic(
+                    JavaMethodDiagnostic.Severity.ERROR,
+                    "SOURCE_READ_FAILED",
+                    file.getAbsolutePath(),
+                    "",
+                    "",
+                    "Java source is empty or could not be read."));
+            return;
+        }
 
         String clean = JavaSourceParser.maskCommentsAndLiterals(source);
         JavaClassParser.ClassInfo classInfo = JavaClassParser.parse(clean, file.getName());
-        if (classInfo == null) return;
+        if (classInfo == null) {
+            diagnostics.add(new JavaMethodDiagnostic(
+                    JavaMethodDiagnostic.Severity.ERROR,
+                    "CLASS_PARSE_FAILED",
+                    file.getAbsolutePath(),
+                    "",
+                    "",
+                    "No supported Java class declaration was found in this source file."));
+            return;
+        }
 
         String className = classInfo.className;
         String fullClassName = classInfo.fullClassName;
