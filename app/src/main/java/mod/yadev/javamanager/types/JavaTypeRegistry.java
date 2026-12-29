@@ -45,9 +45,9 @@ public final class JavaTypeRegistry {
         register(types, info("Number", "d", "", "%d", "(double)", false),
                 "Number");
 
-        register(types, info("HashMap<String,Object>", "a", "", "%m.varMap", "", false),
+        register(types, info("HashMap<String,Object>", "a", "HashMap<String,Object>", "%m.varMap", "", false),
                 "HashMap<String,Object>");
-        register(types, info("Map<String,Object>", "a", "", "%m.varMap", "", false),
+        register(types, info("Map<String,Object>", "a", "Map<String,Object>", "%m.varMap", "", false),
                 "Map<String,Object>");
 
         register(types, info("List<String>", "l", "List String", "%m.listStr", "", false),
