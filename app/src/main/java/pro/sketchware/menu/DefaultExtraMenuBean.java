@@ -111,7 +111,7 @@ public class DefaultExtraMenuBean {
                                 && projectTypeResolver.isAssignableTo(
                                         resolvedType, projectMenuType)
                                 && !menus.contains(field.name)) {
-                            title = "Select a " + projectMenuType + " Variable";
+                            title = "Select a " + simpleProjectType + " Variable";
                             menus.add(field.name);
                         }
                     }
