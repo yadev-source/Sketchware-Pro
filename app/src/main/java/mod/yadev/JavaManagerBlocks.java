@@ -17,9 +17,9 @@ import mod.yadev.javamanager.parser.JavaClassParser;
 import mod.yadev.javamanager.parser.JavaMethodParser;
 import mod.yadev.javamanager.model.JavaMethodInfo;
 import mod.yadev.javamanager.model.JavaMethodSignature;
+import mod.yadev.javamanager.generator.JavaBlockGenerator;
 import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.parser.JavaSourceParser;
-import mod.yadev.javamanager.types.JavaTypeInfo;
 import mod.yadev.javamanager.types.JavaTypeRegistry;
 
 /**
@@ -213,42 +213,6 @@ public final class JavaManagerBlocks {
             JavaMethodInfo method = JavaMethodInfo.from(parsedMethod, parsedParameters);
             if (method == null) continue;
 
-            boolean isStatic = method.isStatic();
-            if (!isStatic && !canCreateDefaultInstance && !canCreateContextInstance) continue;
-
-            ArrayList<String> specParts = new ArrayList<>();
-            ArrayList<String> codeArgs = new ArrayList<>();
-            for (int parameterIndex = 0;
-                    parameterIndex < method.getParameters().size();
-                    parameterIndex++) {
-                JavaParameterParser.ParameterInfo parameter =
-                        method.getParameters().get(parameterIndex);
-
-                // Context is supplied by the generated Activity; it is not a user socket.
-                if (JavaTypeRegistry.isContextType(parameter.type)) {
-                    codeArgs.add("getApplicationContext()");
-                    continue;
-                }
-
-                JavaTypeInfo parameterType =
-                        JavaTypeRegistry.forParameterType(parameter.type);
-                if (parameterType == null) {
-                    supported = false;
-                    break;
-                }
-
-                specParts.add(parameter.name + " "
-                        + parameterType.getParameterPlaceholder());
-                // Preserve the original Java parameter position for Sketchware's %N$s tokens.
-                codeArgs.add(parameterType.formatArgument(parameterIndex + 1));
-            }
-            if (!supported) continue;
-
-            JavaTypeInfo returnTypeInfo =
-                    JavaTypeRegistry.forReturnType(method.getReturnType());
-            String blockType = returnTypeInfo.getBlockType();
-            if (blockType == null) continue;
-
             JavaMethodSignature signature = new JavaMethodSignature(
                     fullClassName, method.getMethodName(), signatureParts);
             String legacySignature = JavaMethodSignature.legacySuffix(signatureParts);
@@ -274,42 +238,17 @@ public final class JavaManagerBlocks {
             }
             addedNames.put(blockName, canonicalSignature);
 
-            StringBuilder spec = new StringBuilder(className)
-                    .append(".").append(method.getMethodName());
-            for (String part : specParts) spec.append(" ").append(part);
-
-            String receiver = isStatic ? fullClassName : (canCreateContextInstance
-                    ? "new " + fullClassName + "(getApplicationContext())"
-                    : "new " + fullClassName + "()");
-            String code = receiver + "." + method.getMethodName()
-                    + "(" + joinStrings(codeArgs, ", ") + ")";
-            if (" ".equals(blockType)) code += ";";
-
-            HashMap<String, Object> map = new HashMap<>();
-            map.put("name", blockName);
-            map.put("type", blockType);
-            map.put("typeName", returnTypeInfo.getTypeName());
-            map.put("code", code);
-            map.put("color", BLOCK_COLOR);
-            map.put("palette", "-1");
-            map.put("spec", spec.toString());
-            map.put("javaClassName", className);
-            map.put("javaFullClassName", fullClassName);
-            map.put("javaMethodName", method.getMethodName());
-            map.put("javaStatic", isStatic);
-            map.put("javaSignature", legacySignature);
-            map.put("javaCanonicalSignature", canonicalSignature);
-            blocks.add(map);
+            HashMap<String, Object> definition = JavaBlockGenerator.generate(
+                    className,
+                    fullClassName,
+                    method,
+                    canCreateDefaultInstance,
+                    canCreateContextInstance,
+                    blockName,
+                    signature,
+                    legacySignature);
+            if (definition != null) blocks.add(definition);
         }
-    }
-
-    private static String joinStrings(ArrayList<String> values, String separator) {
-        StringBuilder result = new StringBuilder();
-        for (int i = 0; i < values.size(); i++) {
-            if (i > 0) result.append(separator);
-            result.append(values.get(i));
-        }
-        return result.toString();
     }
 
     private static String stringValue(Object value) {
