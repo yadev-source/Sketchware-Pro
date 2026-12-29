@@ -9,6 +9,7 @@ import mod.yadev.javamanager.model.JavaMethodSignature;
 import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.types.JavaTypeInfo;
 import mod.yadev.javamanager.types.JavaTypeRegistry;
+import mod.yadev.javamanager.resolver.JavaProjectClassIndex;
 
 /**
  * Converts parsed Java method metadata into a Sketchware block definition.
@@ -43,6 +44,20 @@ public final class JavaBlockGenerator {
             String blockName,
             JavaMethodSignature signature,
             String legacySignature) {
+        return generate(className, fullClassName, method, canCreateDefaultInstance,
+                canCreateContextInstance, blockName, signature, legacySignature, null);
+    }
+
+    public static HashMap<String, Object> generate(
+            String className,
+            String fullClassName,
+            JavaMethodInfo method,
+            boolean canCreateDefaultInstance,
+            boolean canCreateContextInstance,
+            String blockName,
+            JavaMethodSignature signature,
+            String legacySignature,
+            JavaProjectClassIndex projectIndex) {
         if (isEmpty(className) || isEmpty(fullClassName) || method == null
                 || isEmpty(blockName) || signature == null) {
             return null;
@@ -69,6 +84,10 @@ public final class JavaBlockGenerator {
 
             JavaTypeInfo parameterType =
                     JavaTypeRegistry.forParameterType(parameter.type);
+            if (parameterType == null) {
+                parameterType = JavaTypeRegistry.forProjectParameterType(
+                        parameter.type, projectIndex);
+            }
             if (parameterType == null) return null;
 
             specParts.add(parameter.name + " " + parameterType.getParameterPlaceholder());
