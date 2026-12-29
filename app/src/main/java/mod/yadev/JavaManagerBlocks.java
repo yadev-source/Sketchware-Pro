@@ -22,6 +22,8 @@ import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.parser.JavaSourceParser;
 import mod.yadev.javamanager.types.JavaTypeRegistry;
 import mod.yadev.javamanager.resolver.JavaBlockDefinitionResolver;
+import mod.yadev.javamanager.diagnostics.JavaMethodDiagnostic;
+import mod.yadev.javamanager.diagnostics.JavaMethodValidator;
 
 /**
  * Builds Logic Editor blocks from public methods in project Java source files.
@@ -31,6 +33,8 @@ public final class JavaManagerBlocks {
 
     private static final String BLOCK_PREFIX = "yadev_java_";
     private static String currentProjectId;
+    private static final Map<String, ArrayList<JavaMethodDiagnostic>> DIAGNOSTICS =
+            new HashMap<>();
 
     private JavaManagerBlocks() {}
 
@@ -98,14 +102,31 @@ public final class JavaManagerBlocks {
         return info;
     }
 
-    /** Clears cached Java block definitions for one Sketchware project. */
+    /** Returns validation diagnostics for the project's Java methods. */
+    public static ArrayList<JavaMethodDiagnostic> getDiagnostics(String scId) {
+        getDefinitions(scId);
+        synchronized (DIAGNOSTICS) {
+            ArrayList<JavaMethodDiagnostic> result = DIAGNOSTICS.get(scId);
+            return result == null
+                    ? new ArrayList<JavaMethodDiagnostic>()
+                    : new ArrayList<>(result);
+        }
+    }
+
+    /** Clears cached Java block definitions and diagnostics for one project. */
     public static void invalidateProjectCache(String scId) {
         JavaBlockDefinitionResolver.invalidate(scId);
+        synchronized (DIAGNOSTICS) {
+            DIAGNOSTICS.remove(scId);
+        }
     }
 
     /** Clears all cached Java block definitions. */
     public static void invalidateAllCaches() {
         JavaBlockDefinitionResolver.invalidateAll();
+        synchronized (DIAGNOSTICS) {
+            DIAGNOSTICS.clear();
+        }
     }
 
     private static ArrayList<HashMap<String, Object>> getDefinitions(final String scId) {
@@ -120,9 +141,13 @@ public final class JavaManagerBlocks {
                     @Override
                     public ArrayList<HashMap<String, Object>> create() {
                         ArrayList<HashMap<String, Object>> definitions = new ArrayList<>();
+                        ArrayList<JavaMethodDiagnostic> diagnostics = new ArrayList<>();
                         Map<String, String> addedNames = new HashMap<>();
                         for (File file : files) {
-                            addJavaFileBlocks(file, definitions, addedNames);
+                            addJavaFileBlocks(file, definitions, addedNames, diagnostics);
+                        }
+                        synchronized (DIAGNOSTICS) {
+                            DIAGNOSTICS.put(scId, diagnostics);
                         }
                         return definitions;
                     }
@@ -170,7 +195,8 @@ public final class JavaManagerBlocks {
     private static void addJavaFileBlocks(
             File file,
             ArrayList<HashMap<String, Object>> blocks,
-            Map<String, String> addedNames) {
+            Map<String, String> addedNames,
+            ArrayList<JavaMethodDiagnostic> diagnostics) {
         String source = FileUtil.readFile(file.getAbsolutePath());
         if (source == null || source.trim().isEmpty()) return;
 
@@ -185,7 +211,6 @@ public final class JavaManagerBlocks {
 
         for (JavaMethodParser.MethodInfo parsedMethod : JavaMethodParser.parse(clean)) {
             if (parsedMethod.methodName.equals(className)) continue;
-            if (parsedMethod.isAbstract()) continue;
 
             ArrayList<JavaParameterParser.ParameterInfo> parsedParameters = new ArrayList<>();
             ArrayList<String> signatureParts = new ArrayList<>();
@@ -198,6 +223,12 @@ public final class JavaManagerBlocks {
                     JavaParameterParser.ParameterInfo parameter =
                             JavaParameterParser.parse(rawParameter);
                     if (parameter == null) {
+                        diagnostics.add(JavaMethodValidator.parameterParseFailure(
+                                file.getAbsolutePath(),
+                                className,
+                                parsedMethod.methodName,
+                                parsedParameters.size() + 1,
+                                rawParameter));
                         supported = false;
                         break;
                     }
@@ -209,7 +240,16 @@ public final class JavaManagerBlocks {
             if (!supported) continue;
 
             JavaMethodInfo method = JavaMethodInfo.from(parsedMethod, parsedParameters);
-            if (method == null) continue;
+            JavaMethodDiagnostic validation = JavaMethodValidator.validate(
+                    file.getAbsolutePath(),
+                    className,
+                    method,
+                    canCreateDefaultInstance,
+                    canCreateContextInstance);
+            if (validation != null) {
+                diagnostics.add(validation);
+                continue;
+            }
 
             JavaMethodSignature signature = new JavaMethodSignature(
                     fullClassName, method.getMethodName(), signatureParts);
@@ -246,6 +286,14 @@ public final class JavaManagerBlocks {
             if (definition != null) {
                 addedNames.put(blockName, canonicalSignature);
                 blocks.add(definition);
+            } else {
+                diagnostics.add(new JavaMethodDiagnostic(
+                        JavaMethodDiagnostic.Severity.WARNING,
+                        "BLOCK_GENERATION_FAILED",
+                        file.getAbsolutePath(),
+                        className,
+                        method.getMethodName(),
+                        "The method passed validation but its block definition could not be generated."));
             }
         }
     }
