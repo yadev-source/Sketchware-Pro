@@ -28,6 +28,24 @@ public class BlockUtilTest {
     }
 
     @Test
+    public void encodesQualifiedTypesSoNativeMenuSocketDoesNotTruncateAtDot() {
+        org.junit.Assert.assertEquals(
+                "com~example~test~Animal",
+                BlockUtil.encodeQualifiedMenuType("com.example.test.Animal"));
+        assertTrue(BlockUtil.isEncodedQualifiedMenuType("com~example~test~Animal"));
+        org.junit.Assert.assertEquals(
+                "com.example.test.Animal",
+                BlockUtil.getQualifiedMenuType("com~example~test~Animal"));
+    }
+
+    @Test
+    public void extractsEncodedProjectTypeWithoutTreatingItAsParameterSuffix() {
+        org.junit.Assert.assertEquals(
+                "com.example.test.Animal",
+                BlockUtil.getQualifiedMenuType("com~example~test~Animal"));
+    }
+
+    @Test
     public void doesNotTreatBuiltinMenuNamesAsQualifiedProjectTypes() {
         assertFalse(BlockUtil.isQualifiedTypeName("varMap"));
         assertFalse(BlockUtil.isQualifiedTypeName("listStr"));
