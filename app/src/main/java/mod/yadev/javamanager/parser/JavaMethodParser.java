@@ -127,6 +127,10 @@ public final class JavaMethodParser {
     }
 
     private static MethodInfo parseDeclarationAt(String source, int publicIndex) {
+        // Annotation text is metadata; masking it keeps offsets stable while
+        // preventing annotation argument parentheses from looking like method
+        // parameter lists or return-type tokens.
+        source = JavaSourceParser.maskAnnotations(source);
         int cursor = publicIndex + "public".length();
         StringBuilder modifiers = new StringBuilder("public");
 
