@@ -64,6 +64,16 @@ public final class JavaTypeResolver {
                 && projectIndex.containsFullName(canonicalType.replaceAll("\\s+", ""));
     }
 
+    /** Returns whether an indexed project type is assignable to expectedType. */
+    public boolean isAssignableTo(String actualType, String expectedType) {
+        if (actualType == null || expectedType == null) return false;
+        String actual = resolveType(actualType);
+        String expected = resolveType(expectedType);
+        if (actual == null || expected == null) return false;
+        if (actual.equals(expected)) return true;
+        return projectIndex != null && projectIndex.isAssignableTo(actual, expected);
+    }
+
     /**
      * Returns a canonical type suitable for the type registry, or null when
      * a simple name is ambiguous between wildcard imports.
