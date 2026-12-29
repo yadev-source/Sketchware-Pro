@@ -29,7 +29,6 @@ import mod.yadev.javamanager.types.JavaTypeRegistry;
 public final class JavaManagerBlocks {
 
     private static final String BLOCK_PREFIX = "yadev_java_";
-    private static final String BLOCK_COLOR = "#7B1FA2";
     private static final Map<String, CacheEntry> CACHE = new HashMap<>();
     private static String currentProjectId;
 
@@ -236,8 +235,6 @@ public final class JavaManagerBlocks {
                 }
                 if (canonicalSignature.equals(addedNames.get(blockName))) continue;
             }
-            addedNames.put(blockName, canonicalSignature);
-
             HashMap<String, Object> definition = JavaBlockGenerator.generate(
                     className,
                     fullClassName,
@@ -247,7 +244,10 @@ public final class JavaManagerBlocks {
                     blockName,
                     signature,
                     legacySignature);
-            if (definition != null) blocks.add(definition);
+            if (definition != null) {
+                addedNames.put(blockName, canonicalSignature);
+                blocks.add(definition);
+            }
         }
     }
 
