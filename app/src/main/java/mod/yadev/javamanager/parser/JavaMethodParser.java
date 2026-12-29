@@ -171,6 +171,13 @@ public final class JavaMethodParser {
         if (closeParen < 0) return null;
 
         int suffix = skipWhitespace(source, closeParen + 1);
+        StringBuilder resolvedReturnType = new StringBuilder(returnType);
+        while (suffix < source.length() && source.charAt(suffix) == '[') {
+            int arrayClose = skipWhitespace(source, suffix + 1);
+            if (arrayClose >= source.length() || source.charAt(arrayClose) != ']') break;
+            resolvedReturnType.append("[]");
+            suffix = skipWhitespace(source, arrayClose + 1);
+        }
         if (startsWithWord(source, suffix, "throws")) {
             suffix = skipThrowsClause(source, suffix + "throws".length());
             if (suffix < 0) return null;
@@ -184,7 +191,7 @@ public final class JavaMethodParser {
 
         String parameters = source.substring(openParen + 1, closeParen).trim();
         return new MethodInfo(modifiers.toString(),
-                JavaSourceParser.normalizeType(returnType), methodName, parameters);
+                JavaSourceParser.normalizeType(resolvedReturnType.toString()), methodName, parameters);
     }
 
     private static int findPublicKeyword(String source, int from) {
