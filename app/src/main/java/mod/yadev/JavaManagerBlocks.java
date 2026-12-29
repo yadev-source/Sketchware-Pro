@@ -102,6 +102,11 @@ public final class JavaManagerBlocks {
         return info;
     }
 
+    /** Returns the number of generated Java method block definitions. */
+    public static int getGeneratedBlockCount(String scId) {
+        return getDefinitions(scId).size();
+    }
+
     /** Returns validation diagnostics for the project's Java methods. */
     public static ArrayList<JavaMethodDiagnostic> getDiagnostics(String scId) {
         getDefinitions(scId);
