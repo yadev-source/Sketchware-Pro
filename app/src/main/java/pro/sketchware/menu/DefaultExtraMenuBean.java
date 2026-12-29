@@ -102,7 +102,7 @@ public class DefaultExtraMenuBean {
                     String resolvedType = projectTypeResolver.resolveType(field.type);
                     if (resolvedType != null
                             && projectTypeResolver.isProjectType(resolvedType)
-                            && menuName.equals(resolvedType)
+                            && projectTypeResolver.isAssignableTo(resolvedType, menuName)
                             && !menus.contains(field.name)) {
                         title = "Select a " + menuName + " Variable";
                         menus.add(field.name);
