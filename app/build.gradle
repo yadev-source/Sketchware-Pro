@@ -82,6 +82,7 @@ configurations.configureEach { configuration ->
 
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar", "*.aar"])
+    testImplementation "junit:junit:4.13.2"
 
     implementation libs.bundles.ui
 
