@@ -18,6 +18,9 @@ import a.a.a.uq;
 import a.a.a.wq;
 import mod.agus.jcoderz.editor.manage.block.makeblock.BlockMenu;
 import mod.hey.studios.util.Helper;
+import mod.yadev.javamanager.parser.JavaFieldDeclarationParser;
+import mod.yadev.javamanager.resolver.JavaTypeResolver;
+import mod.yadev.JavaManagerBlocks;
 import pro.sketchware.utility.CustomVariableUtil;
 import pro.sketchware.utility.FileUtil;
 
@@ -80,6 +83,27 @@ public class DefaultExtraMenuBean {
             if (menuName.equals(variableType)) {
                 title = "Select a " + variableType + " Variable";
                 menus.add(variableName);
+            }
+        }
+
+        // Custom project classes are stored as raw Java field declarations (ID 6).
+        // Resolve their declared type against the current file's imports/package
+        // and the project's class index before offering them in an FQN menu socket.
+        JavaTypeResolver projectTypeResolver =
+                JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
+        if (projectTypeResolver != null) {
+            for (String declaration : projectDataManager.e(javaName, 6)) {
+                for (JavaFieldDeclarationParser.FieldInfo field
+                        : JavaFieldDeclarationParser.parse(declaration)) {
+                    String resolvedType = projectTypeResolver.resolveType(field.type);
+                    if (resolvedType != null
+                            && projectTypeResolver.isProjectType(resolvedType)
+                            && menuName.equals(resolvedType)
+                            && !menus.contains(field.name)) {
+                        title = "Select a " + menuName + " Variable";
+                        menus.add(field.name);
+                    }
+                }
             }
         }
         for (ComponentBean componentBean : projectDataManager.e(javaName)) {
