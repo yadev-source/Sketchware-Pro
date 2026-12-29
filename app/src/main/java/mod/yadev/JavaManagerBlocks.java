@@ -232,7 +232,8 @@ public final class JavaManagerBlocks {
         boolean canCreateDefaultInstance = classInfo.canCreateDefaultInstance;
         boolean canCreateContextInstance = classInfo.canCreateContextInstance;
 
-        for (JavaMethodParser.MethodInfo parsedMethod : JavaMethodParser.parse(clean)) {
+        for (JavaMethodParser.MethodInfo parsedMethod : JavaMethodParser.parse(
+                clean, classInfo.bodyStart, classInfo.bodyEnd)) {
             if (parsedMethod.methodName.equals(className)) continue;
 
             ArrayList<JavaParameterParser.ParameterInfo> parsedParameters = new ArrayList<>();
