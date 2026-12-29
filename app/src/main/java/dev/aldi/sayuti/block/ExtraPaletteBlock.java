@@ -265,8 +265,14 @@ public class ExtraPaletteBlock {
         if (projectTypeResolver != null
                 && resolvedType != null
                 && projectTypeResolver.isProjectType(resolvedType)) {
-            String encodedType = BlockUtil.encodeQualifiedMenuType(resolvedType);
-            if (encodedType != null) typeName = encodedType;
+            int separator = resolvedType.lastIndexOf('.');
+            String simpleType = separator >= 0
+                    ? resolvedType.substring(separator + 1) : resolvedType;
+            boolean uniqueSimpleType = projectTypeResolver.getProjectClasses().stream()
+                    .filter(entry -> entry.simpleName.equals(simpleType))
+                    .count() == 1;
+            typeName = uniqueSimpleType
+                    ? simpleType : BlockUtil.encodeQualifiedMenuType(resolvedType);
         }
 
         String blockType = switch (typeName) {
