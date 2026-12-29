@@ -41,7 +41,8 @@ public final class JavaBlockGenerator {
             boolean canCreateDefaultInstance,
             boolean canCreateContextInstance,
             String blockName,
-            JavaMethodSignature signature) {
+            JavaMethodSignature signature,
+            String legacySignature) {
         if (isEmpty(className) || isEmpty(fullClassName) || method == null
                 || isEmpty(blockName) || signature == null) {
             return null;
@@ -93,9 +94,6 @@ public final class JavaBlockGenerator {
                 + "(" + join(codeArgs, ", ") + ")";
         if (" ".equals(returnTypeInfo.getBlockType())) code += ";";
 
-        String legacySignature = JavaMethodSignature.legacySuffix(
-                getSignatureParameterTypes(signature));
-
         HashMap<String, Object> definition = new HashMap<>();
         definition.put("name", blockName);
         definition.put("type", returnTypeInfo.getBlockType());
@@ -111,15 +109,6 @@ public final class JavaBlockGenerator {
         definition.put("javaSignature", legacySignature);
         definition.put("javaCanonicalSignature", signature.getCanonicalKey());
         return definition;
-    }
-
-    /*
-     * Signature parameter types are retained by JavaManagerBlocks for block ID
-     * compatibility. The generator does not need to reconstruct them from display
-     * parameters; the caller sets javaSignature after generation.
-     */
-    private static List<String> getSignatureParameterTypes(JavaMethodSignature signature) {
-        return new ArrayList<>();
     }
 
     private static String join(List<String> values, String separator) {
