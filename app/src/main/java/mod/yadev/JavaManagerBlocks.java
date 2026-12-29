@@ -151,12 +151,16 @@ public final class JavaManagerBlocks {
         }
         if (source.trim().isEmpty()) return null;
 
-        JavaClassParser.ClassInfo classInfo =
-                JavaClassParser.parse(source, sourceFile.getName());
-        if (classInfo == null) return null;
+        // Type resolution only needs the source package and the selected
+        // file's declared top-level name. Do not use JavaClassParser here:
+        // that parser intentionally excludes Android components and only
+        // indexes public classes for Java method block generation.
+        String fileName = sourceFile.getName();
+        String className = fileName.substring(0, fileName.length() - ".java".length());
+        String packageName = JavaSourceParser.getPackageName(source);
 
         return JavaTypeResolver.fromSource(
-                source, classInfo.packageName, classInfo.className, index);
+                source, packageName, className, index);
     }
 
     /**
