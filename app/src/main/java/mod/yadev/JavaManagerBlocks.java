@@ -37,6 +37,8 @@ public final class JavaManagerBlocks {
     private static String currentProjectId;
     private static final Map<String, ArrayList<JavaMethodDiagnostic>> DIAGNOSTICS =
             new HashMap<>();
+    private static final Map<String, Map<String, java.util.List<String>>> PROJECT_DEPENDENCIES =
+            new HashMap<>();
 
     private JavaManagerBlocks() {}
 
@@ -120,11 +122,33 @@ public final class JavaManagerBlocks {
         }
     }
 
+    /**
+     * Returns the project's resolved class dependency graph.
+     * Keys and values are fully-qualified project class names.
+     */
+    public static Map<String, java.util.List<String>> getProjectDependencies(String scId) {
+        getDefinitions(scId);
+        synchronized (PROJECT_DEPENDENCIES) {
+            Map<String, java.util.List<String>> cached = PROJECT_DEPENDENCIES.get(scId);
+            Map<String, java.util.List<String>> copy = new HashMap<>();
+            if (cached != null) {
+                for (Map.Entry<String, java.util.List<String>> entry : cached.entrySet()) {
+                    copy.put(entry.getKey(),
+                            new ArrayList<>(entry.getValue()));
+                }
+            }
+            return copy;
+        }
+    }
+
     /** Clears cached Java block definitions and diagnostics for one project. */
     public static void invalidateProjectCache(String scId) {
         JavaBlockDefinitionResolver.invalidate(scId);
         synchronized (DIAGNOSTICS) {
             DIAGNOSTICS.remove(scId);
+        }
+        synchronized (PROJECT_DEPENDENCIES) {
+            PROJECT_DEPENDENCIES.remove(scId);
         }
     }
 
@@ -133,6 +157,9 @@ public final class JavaManagerBlocks {
         JavaBlockDefinitionResolver.invalidateAll();
         synchronized (DIAGNOSTICS) {
             DIAGNOSTICS.clear();
+        }
+        synchronized (PROJECT_DEPENDENCIES) {
+            PROJECT_DEPENDENCIES.clear();
         }
     }
 
@@ -157,6 +184,10 @@ public final class JavaManagerBlocks {
                         }
                         synchronized (DIAGNOSTICS) {
                             DIAGNOSTICS.put(scId, diagnostics);
+                        }
+                        synchronized (PROJECT_DEPENDENCIES) {
+                            PROJECT_DEPENDENCIES.put(
+                                    scId, projectIndex.getDependencySnapshot());
                         }
                         return definitions;
                     }
@@ -284,7 +315,8 @@ public final class JavaManagerBlocks {
                                 parsedMethod.methodName,
                                 "Parameter '" + parameter.name
                                         + "' has an ambiguous type name '" + parameter.type
-                                        + "' because of conflicting wildcard imports."));
+                                        + "' because of conflicting imports or multiple "
+                                        + "project classes with the same simple name."));
                         supported = false;
                         break;
                     }
@@ -308,7 +340,8 @@ public final class JavaManagerBlocks {
                         className,
                         parsedMethod.methodName,
                         "The return type '" + parsedMethod.returnType
-                                + "' is ambiguous because of conflicting wildcard imports."));
+                                + "' is ambiguous because of conflicting imports or "
+                                + "multiple project classes with the same simple name."));
                 continue;
             }
             projectIndex.addTypeDependencies(fullClassName, resolvedReturnType);
