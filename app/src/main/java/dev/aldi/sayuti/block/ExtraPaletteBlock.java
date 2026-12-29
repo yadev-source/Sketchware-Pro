@@ -15,6 +15,7 @@ import com.besome.sketch.editor.LogicEditorActivity;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 
 import a.a.a.Ox;
@@ -27,6 +28,8 @@ import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import mod.hilal.saif.activities.tools.ConfigActivity;
 import mod.hilal.saif.blocks.BlocksHandler;
 import mod.yadev.JavaManagerBlocks;
+import mod.yadev.javamanager.parser.JavaFieldDeclarationParser;
+import mod.yadev.javamanager.resolver.JavaTypeResolver;
 import mod.hey.studios.editor.manage.block.v2.BlockLoader;
 import mod.pranav.viewbinding.ViewBindingBuilder;
 import pro.sketchware.R;
@@ -203,23 +206,33 @@ public class ExtraPaletteBlock {
         }
 
         ArrayList<String> customVariables2 = jC.a(sc_id).e(javaName, 6);
+        JavaTypeResolver projectTypeResolver =
+                JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
         for (int i = 0; i < customVariables2.size(); i++) {
             if (i == 0) logicEditor.a("Custom Variable", getTitleBgColor());
 
-            String variable = customVariables2.get(i);
-            String variableType = CustomVariableUtil.getVariableType(variable);
-            String variableName = CustomVariableUtil.getVariableName(variable);
-            if (variableType != null && variableName != null) {
-                String type = switch (variableType) {
-                    case "boolean", "Boolean" -> "b";
-                    case "String" -> "s";
-                    case "double", "Double", "int", "Integer", "float", "Float", "long", "Long",
-                         "short", "Short" -> "d";
-                    default -> "v";
-                };
-                logicEditor.a(variableName, type, variableType, "getVar").setTag(variable);
-            } else {
-                logicEditor.a("Invalid: " + variable, getColor(logicEditor, R.attr.colorError));
+            String declaration = customVariables2.get(i);
+            List<JavaFieldDeclarationParser.FieldInfo> fields =
+                    JavaFieldDeclarationParser.parse(declaration);
+
+            if (fields.isEmpty()) {
+                // Preserve compatibility with older custom declarations that the
+                // dedicated field parser does not recognize.
+                String variableType = CustomVariableUtil.getVariableType(declaration);
+                String variableName = CustomVariableUtil.getVariableName(declaration);
+                if (variableType != null && variableName != null) {
+                    addCustomVariableBlock(
+                            declaration, variableType, variableName, projectTypeResolver);
+                } else {
+                    logicEditor.a("Invalid: " + declaration,
+                            getColor(logicEditor, R.attr.colorError));
+                }
+                continue;
+            }
+
+            for (JavaFieldDeclarationParser.FieldInfo field : fields) {
+                addCustomVariableBlock(
+                        declaration, field.type, field.name, projectTypeResolver);
             }
         }
         BlocksHandler.primaryBlocksA(
@@ -234,6 +247,26 @@ public class ExtraPaletteBlock {
         blockEvents();
         extraBlocks.eventBlocks();
         blockComponents();
+    }
+
+    private void addCustomVariableBlock(
+            String declaration,
+            String declaredType,
+            String variableName,
+            JavaTypeResolver projectTypeResolver) {
+        String resolvedType = projectTypeResolver == null
+                ? null : projectTypeResolver.resolveType(declaredType);
+        String typeName = resolvedType == null ? declaredType : resolvedType;
+
+        String blockType = switch (typeName) {
+            case "boolean", "Boolean" -> "b";
+            case "String" -> "s";
+            case "double", "Double", "int", "Integer", "float", "Float", "long", "Long",
+                 "short", "Short" -> "d";
+            default -> "v";
+        };
+
+        logicEditor.a(variableName, blockType, typeName, "getVar").setTag(declaration);
     }
 
     private void blockComponents() {
