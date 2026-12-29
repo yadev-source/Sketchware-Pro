@@ -82,12 +82,11 @@ public final class JavaFieldDeclarationParser {
 
     private static String stripModifiers(String value) {
         String result = value;
-        Matcher matcher;
-        do {
-            matcher = MODIFIER.matcher(result);
-            if (matcher.find()) result = result.substring(matcher.end()).trim();
-        } while (matcher.find());
-        return result;
+        while (true) {
+            Matcher matcher = MODIFIER.matcher(result);
+            if (!matcher.find()) return result;
+            result = result.substring(matcher.end()).trim();
+        }
     }
 
     private static String stripInitializer(String value) {
