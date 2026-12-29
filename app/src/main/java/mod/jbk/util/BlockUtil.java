@@ -58,23 +58,20 @@ public class BlockUtil {
                 if (spec.charAt(2) != '.' || spec.length() == 3) yield null;
                 String menuType = spec.substring(3);
 
-                // Java Manager method sockets carry only the FQN:
-                // "%m.sample.Animal".
-                if (isQualifiedTypeName(menuType)) {
-                    String simpleName =
-                            menuType.substring(menuType.lastIndexOf('.') + 1);
-                    yield new Rs(context, id, simpleName, "v", menuType, opCode);
-                }
-
-                // More Block declarations append the parameter name:
-                // "%m.sample.Animal.animal". Split only the final segment.
-                int lastSeparator = menuType.lastIndexOf('.');
-                if (lastSeparator > 0) {
-                    String candidateType = menuType.substring(0, lastSeparator);
-                    if (isQualifiedTypeName(candidateType)) {
-                        String variableName = menuType.substring(lastSeparator + 1);
-                        yield new Rs(context, id, variableName, "v", candidateType, opCode);
+                String projectType = getQualifiedMenuType(menuType);
+                if (projectType != null) {
+                    if (projectType.equals(menuType)) {
+                        // Java Manager method sockets carry only the FQN:
+                        // "%m.sample.Animal".
+                        String simpleName =
+                                projectType.substring(projectType.lastIndexOf('.') + 1);
+                        yield new Rs(context, id, simpleName, "v", projectType, opCode);
                     }
+
+                    // More Block declarations append the parameter name:
+                    // "%m.sample.Animal.animal". Split only the final segment.
+                    String variableName = menuType.substring(menuType.lastIndexOf('.') + 1);
+                    yield new Rs(context, id, variableName, "v", projectType, opCode);
                 }
 
                 String specLast = spec.substring(spec.lastIndexOf(".") + 1);
@@ -83,6 +80,17 @@ public class BlockUtil {
             }
             default -> null;
         };
+    }
+
+    static String getQualifiedMenuType(String menuType) {
+        if (isQualifiedTypeName(menuType)) return menuType;
+        if (menuType == null) return null;
+
+        int lastSeparator = menuType.lastIndexOf('.');
+        if (lastSeparator <= 0 || lastSeparator == menuType.length() - 1) return null;
+
+        String candidate = menuType.substring(0, lastSeparator);
+        return isQualifiedTypeName(candidate) ? candidate : null;
     }
 
     public static boolean isQualifiedTypeName(String value) {
