@@ -14,6 +14,20 @@ public class BlockUtilTest {
     }
 
     @Test
+    public void extractsProjectTypeFromMoreBlockParameterSpec() {
+        org.junit.Assert.assertEquals(
+                "sample.model.Animal",
+                BlockUtil.getQualifiedMenuType("sample.model.Animal.animal"));
+        org.junit.Assert.assertEquals(
+                "sample.model.Animal",
+                BlockUtil.getQualifiedMenuType("sample.model.Animal"));
+        org.junit.Assert.assertNull(
+                BlockUtil.getQualifiedMenuType("varMap.map"));
+        org.junit.Assert.assertNull(
+                BlockUtil.getQualifiedMenuType("sample.Animal."));
+    }
+
+    @Test
     public void doesNotTreatBuiltinMenuNamesAsQualifiedProjectTypes() {
         assertFalse(BlockUtil.isQualifiedTypeName("varMap"));
         assertFalse(BlockUtil.isQualifiedTypeName("listStr"));
