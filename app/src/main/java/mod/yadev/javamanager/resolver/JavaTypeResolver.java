@@ -57,6 +57,13 @@ public final class JavaTypeResolver {
         return new JavaTypeResolver(source, packageName, className, projectIndex);
     }
 
+    /** Returns true when a canonical type names a class in this project. */
+    public boolean isProjectType(String canonicalType) {
+        return projectIndex != null
+                && canonicalType != null
+                && projectIndex.containsFullName(canonicalType.replaceAll("\\s+", ""));
+    }
+
     /**
      * Returns a canonical type suitable for the type registry, or null when
      * a simple name is ambiguous between wildcard imports.
