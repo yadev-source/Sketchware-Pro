@@ -46,9 +46,17 @@ public final class JavaManagerDiagnosticsDialog {
                     == JavaMethodDiagnostic.Severity.WARNING) {
                 warnings++;
             }
-            if ("UNSUPPORTED_PARAMETER_TYPE".equals(diagnostic.getCode())) {
+            if ("UNSUPPORTED_PARAMETER_TYPE".equals(diagnostic.getCode())
+                    || "PROJECT_CLASS_PARAMETER_UNSUPPORTED".equals(diagnostic.getCode())) {
                 unsupportedTypes++;
             }
+        }
+
+        java.util.Map<String, java.util.List<String>> dependencies =
+                JavaManagerBlocks.getProjectDependencies(projectId);
+        int dependencyCount = 0;
+        for (java.util.List<String> targets : dependencies.values()) {
+            dependencyCount += targets.size();
         }
 
         LinearLayout content = new LinearLayout(activity);
@@ -61,7 +69,8 @@ public final class JavaManagerDiagnosticsDialog {
                         + "\nFailed / flagged: " + diagnostics.size()
                         + "  •  Errors: " + errors
                         + "  •  Warnings: " + warnings
-                        + "\nUnsupported parameter types: " + unsupportedTypes,
+                        + "\nUnsupported parameter types: " + unsupportedTypes
+                        + "\nProject class dependencies: " + dependencyCount,
                 15, primaryTextColor);
         summary.setPadding(0, dp(activity, 8), 0, dp(activity, 14));
         content.addView(summary, new LinearLayout.LayoutParams(
