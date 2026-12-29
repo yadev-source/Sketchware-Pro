@@ -9,12 +9,14 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import mod.hey.studios.editor.manage.block.ExtraBlockInfo;
 import pro.sketchware.utility.FilePathUtil;
 import pro.sketchware.utility.FileUtil;
+import mod.yadev.javamanager.parser.JavaClassParser;
+import mod.yadev.javamanager.parser.JavaMethodParser;
+import mod.yadev.javamanager.parser.JavaParameterParser;
+import mod.yadev.javamanager.parser.JavaSourceParser;
 
 /**
  * Builds Logic Editor blocks from public methods in project Java source files.
@@ -170,43 +172,25 @@ public final class JavaManagerBlocks {
         String source = FileUtil.readFile(file.getAbsolutePath());
         if (source == null || source.trim().isEmpty()) return;
 
-        String clean = maskCommentsAndLiterals(source);
-        if (isAndroidComponent(clean)) return;
+        String clean = JavaSourceParser.maskCommentsAndLiterals(source);
+        JavaClassParser.ClassInfo classInfo = JavaClassParser.parse(clean, file.getName());
+        if (classInfo == null) return;
 
-        String packageName = "";
-        Matcher packageMatcher = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;").matcher(clean);
-        if (packageMatcher.find()) packageName = packageMatcher.group(1);
+        String className = classInfo.className;
+        String fullClassName = classInfo.fullClassName;
+        boolean canCreateDefaultInstance = classInfo.canCreateDefaultInstance;
+        boolean canCreateContextInstance = classInfo.canCreateContextInstance;
 
-        String className = file.getName().substring(0, file.getName().length() - 5);
-        String fullClassName = packageName.isEmpty() ? className : packageName + "." + className;
-        if (!Pattern.compile("\\bpublic\\s+(?:(?:final|abstract)\\s+)*class\\s+"
-                + Pattern.quote(className) + "\\b").matcher(clean).find()) {
-            return;
-        }
-        boolean canCreateDefaultInstance = hasAccessibleNoArgConstructor(clean, className);
-        boolean canCreateContextInstance = hasAccessibleContextConstructor(clean, className);
-
-        // public methods only; both static and instance methods are included.
-        Pattern methodPattern = Pattern.compile(
-                "\\bpublic\\s+" +
-                "((?:(?:static|final|synchronized|native|strictfp|abstract|default)\\s+)*)" +
-                "([\\w.$<>?,\\[\\] ]+?)\\s+" +
-                "(\\w+)\\s*\\(([^)]*)\\)\\s*" +
-                "(?:throws\\s+[\\w.$,\\s]+)?[\\{;]"
-        );
-        Matcher matcher = methodPattern.matcher(clean);
-
-        while (matcher.find()) {
-            String modifiers = matcher.group(1) == null ? "" : matcher.group(1);
-            String returnType = normalizeType(matcher.group(2));
-            String methodName = matcher.group(3);
-            String paramsText = matcher.group(4).trim();
+        for (JavaMethodParser.MethodInfo method : JavaMethodParser.parse(clean)) {
+            String returnType = method.returnType;
+            String methodName = method.methodName;
+            String paramsText = method.parametersText;
 
             // Constructors are not methods.
             if (methodName.equals(className)) continue;
-            if (modifiers.contains("abstract")) continue;
+            if (method.isAbstract()) continue;
 
-            boolean isStatic = modifiers.matches("(?s).*\\bstatic\\b.*");
+            boolean isStatic = method.isStatic();
             if (!isStatic && !canCreateDefaultInstance && !canCreateContextInstance) continue;
 
             ArrayList<String> specParts = new ArrayList<>();
@@ -215,9 +199,10 @@ public final class JavaManagerBlocks {
             boolean supported = true;
 
             if (!paramsText.isEmpty()) {
-                ArrayList<String> rawParameters = splitParams(paramsText);
+                ArrayList<String> rawParameters = JavaParameterParser.split(paramsText);
                 for (int parameterIndex = 0; parameterIndex < rawParameters.size(); parameterIndex++) {
-                    ParsedParameter parameter = parseParameter(rawParameters.get(parameterIndex));
+                    JavaParameterParser.ParameterInfo parameter =
+                            JavaParameterParser.parse(rawParameters.get(parameterIndex));
                     if (parameter == null) {
                         supported = false;
                         break;
@@ -275,79 +260,6 @@ public final class JavaManagerBlocks {
             map.put("javaSignature", signature);
             blocks.add(map);
         }
-    }
-
-    private static boolean isAndroidComponent(String source) {
-        return Pattern.compile("\\bextends\\s+(?:[\\w.]+\\.)?"
-                + "(?:AppCompatActivity|Activity|Fragment|Service|BroadcastReceiver|ContentProvider)\\b")
-                .matcher(source).find();
-    }
-
-    private static boolean hasAccessibleNoArgConstructor(String source, String className) {
-        Matcher constructors = Pattern.compile(
-                "(?m)\\b(public|protected|private)?\\s*" + Pattern.quote(className)
-                        + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[\\w.$,\\s]+)?\\{")
-                .matcher(source);
-        boolean foundConstructor = false;
-        while (constructors.find()) {
-            foundConstructor = true;
-            String visibility = constructors.group(1);
-            String params = constructors.group(2).trim();
-            if (params.isEmpty() && (visibility == null || visibility.equals("public"))) {
-                return true;
-            }
-        }
-        // Java supplies a public default constructor when a public class declares none.
-        return !foundConstructor
-                && !Pattern.compile("\\bpublic\\s+abstract\\s+class\\s+"
-                        + Pattern.quote(className) + "\\b").matcher(source).find()
-                && Pattern.compile("\\bpublic\\s+(?:(?:final)\\s+)*class\\s+"
-                        + Pattern.quote(className) + "\\b").matcher(source).find();
-    }
-
-    private static final class ParsedParameter {
-        final String type;
-        final String name;
-        ParsedParameter(String type, String name) {
-            this.type = type;
-            this.name = name;
-        }
-    }
-
-    private static ParsedParameter parseParameter(String raw) {
-        String parameter = raw.trim();
-        parameter = parameter.replaceAll("@[\\w.]+(?:\\([^)]*\\))?\\s*", "");
-        parameter = parameter.replaceFirst("^final\\s+", "").trim();
-        parameter = parameter.replace("...", "[]");
-        Matcher matcher = Pattern.compile("(.+?)\\s+([A-Za-z_$][\\w$]*)$").matcher(parameter);
-        if (!matcher.find()) return null;
-        String type = normalizeType(matcher.group(1));
-        String name = matcher.group(2);
-        if (type.isEmpty() || name.isEmpty()) return null;
-        return new ParsedParameter(type, name);
-    }
-
-    private static String normalizeType(String type) {
-        return type.replaceAll("\\s+", "")
-                .replace("java.lang.", "")
-                .replace("java.util.", "")
-                .replace("android.content.", "")
-                .replace("android.app.", "")
-                .replace("android.view.", "")
-                .replace("android.widget.", "");
-    }
-
-    private static boolean isContextType(String type) {
-        return "Context".equals(type);
-    }
-
-    private static boolean hasAccessibleContextConstructor(String source, String className) {
-        Matcher constructors = Pattern.compile(
-                "(?m)\\b(public|protected)?\\s*" + Pattern.quote(className)
-                        + "\\s*\\(\\s*(?:final\\s+)?(?:[\\w.$]+\\.)?Context\\s+[\\w$]+\\s*\\)"
-                        + "\\s*(?:throws\\s+[\\w.$,\\s]+)?\\{")
-                .matcher(source);
-        return constructors.find();
     }
 
     private static String blockTypeForReturn(String type) {
@@ -450,63 +362,6 @@ public final class JavaManagerBlocks {
             case "double": case "Double": case "Number": return "(double)" + value;
             default: return value;
         }
-    }
-
-    private static ArrayList<String> splitParams(String text) {
-        ArrayList<String> result = new ArrayList<>();
-        int angle = 0, paren = 0, bracket = 0, start = 0;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == '<') angle++;
-            else if (c == '>') angle--;
-            else if (c == '(') paren++;
-            else if (c == ')') paren--;
-            else if (c == '[') bracket++;
-            else if (c == ']') bracket--;
-            else if (c == ',' && angle == 0 && paren == 0 && bracket == 0) {
-                result.add(text.substring(start, i));
-                start = i + 1;
-            }
-        }
-        result.add(text.substring(start));
-        return result;
-    }
-
-    /** Masks comments and literals while preserving source offsets and line breaks. */
-    private static String maskCommentsAndLiterals(String source) {
-        StringBuilder out = new StringBuilder(source);
-        final int NORMAL = 0, LINE = 1, BLOCK = 2, STRING = 3, CHAR = 4, TEXT_BLOCK = 5;
-        int state = NORMAL;
-        boolean escaped = false;
-        for (int i = 0; i < source.length(); i++) {
-            char c = source.charAt(i);
-            char n = i + 1 < source.length() ? source.charAt(i + 1) : '\0';
-            char n2 = i + 2 < source.length() ? source.charAt(i + 2) : '\0';
-
-            if (state == NORMAL) {
-                if (c == '/' && n == '/') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); i++; state = LINE; }
-                else if (c == '/' && n == '*') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); i++; state = BLOCK; }
-                else if (c == '"' && n == '"' && n2 == '"') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); out.setCharAt(i + 2, ' '); i += 2; state = TEXT_BLOCK; }
-                else if (c == '"') { out.setCharAt(i, ' '); state = STRING; escaped = false; }
-                else if (c == '\'') { out.setCharAt(i, ' '); state = CHAR; escaped = false; }
-            } else if (state == LINE) {
-                if (c == '\n' || c == '\r') state = NORMAL;
-                else out.setCharAt(i, ' ');
-            } else if (state == BLOCK) {
-                if (c == '*' && n == '/') { out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); i++; state = NORMAL; }
-                else if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
-            } else if (state == STRING || state == CHAR) {
-                if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
-                if (escaped) escaped = false;
-                else if (c == '\\') escaped = true;
-                else if ((state == STRING && c == '"') || (state == CHAR && c == '\'')) state = NORMAL;
-            } else if (state == TEXT_BLOCK) {
-                if (c == '"' && n == '"' && n2 == '"') {
-                    out.setCharAt(i, ' '); out.setCharAt(i + 1, ' '); out.setCharAt(i + 2, ' '); i += 2; state = NORMAL;
-                } else if (c != '\n' && c != '\r') out.setCharAt(i, ' ');
-            }
-        }
-        return out.toString();
     }
 
     private static String joinStrings(ArrayList<String> values, String separator) {
