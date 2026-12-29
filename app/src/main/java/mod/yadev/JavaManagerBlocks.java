@@ -22,6 +22,7 @@ import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.parser.JavaSourceParser;
 import mod.yadev.javamanager.types.JavaTypeRegistry;
 import mod.yadev.javamanager.resolver.JavaBlockDefinitionResolver;
+import mod.yadev.javamanager.resolver.JavaTypeResolver;
 import mod.yadev.javamanager.diagnostics.JavaMethodDiagnostic;
 import mod.yadev.javamanager.diagnostics.JavaMethodValidator;
 
@@ -229,6 +230,8 @@ public final class JavaManagerBlocks {
 
         String className = classInfo.className;
         String fullClassName = classInfo.fullClassName;
+        JavaTypeResolver typeResolver = JavaTypeResolver.fromSource(
+                source, classInfo.packageName, className);
         boolean canCreateDefaultInstance = classInfo.canCreateDefaultInstance;
         boolean canCreateContextInstance = classInfo.canCreateContextInstance;
 
@@ -256,14 +259,47 @@ public final class JavaManagerBlocks {
                         supported = false;
                         break;
                     }
-                    parsedParameters.add(parameter);
-                    signatureParts.add(JavaTypeRegistry.isContextType(parameter.type)
-                            ? "Context" : parameter.type);
+                    String resolvedParameterType = typeResolver.resolveType(parameter.type);
+                    if (resolvedParameterType == null) {
+                        diagnostics.add(new JavaMethodDiagnostic(
+                                JavaMethodDiagnostic.Severity.WARNING,
+                                "TYPE_RESOLUTION_FAILED",
+                                file.getAbsolutePath(),
+                                className,
+                                parsedMethod.methodName,
+                                "Parameter '" + parameter.name
+                                        + "' has an ambiguous type name '" + parameter.type
+                                        + "' because of conflicting wildcard imports."));
+                        supported = false;
+                        break;
+                    }
+                    JavaParameterParser.ParameterInfo resolvedParameter =
+                            new JavaParameterParser.ParameterInfo(
+                                    resolvedParameterType, parameter.name);
+                    parsedParameters.add(resolvedParameter);
+                    signatureParts.add(JavaTypeRegistry.isContextType(resolvedParameterType)
+                            ? "Context" : resolvedParameterType);
                 }
             }
             if (!supported) continue;
 
-            JavaMethodInfo method = JavaMethodInfo.from(parsedMethod, parsedParameters);
+            String resolvedReturnType = typeResolver.resolveType(parsedMethod.returnType);
+            if (resolvedReturnType == null) {
+                diagnostics.add(new JavaMethodDiagnostic(
+                        JavaMethodDiagnostic.Severity.WARNING,
+                        "TYPE_RESOLUTION_FAILED",
+                        file.getAbsolutePath(),
+                        className,
+                        parsedMethod.methodName,
+                        "The return type '" + parsedMethod.returnType
+                                + "' is ambiguous because of conflicting wildcard imports."));
+                continue;
+            }
+            JavaMethodInfo method = new JavaMethodInfo(
+                    parsedMethod.modifiers,
+                    resolvedReturnType,
+                    parsedMethod.methodName,
+                    parsedParameters);
             JavaMethodDiagnostic validation = JavaMethodValidator.validate(
                     file.getAbsolutePath(),
                     className,
