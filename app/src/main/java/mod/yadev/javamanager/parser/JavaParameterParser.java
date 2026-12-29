@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 public final class JavaParameterParser {
 
     private static final Pattern PARAMETER =
-            Pattern.compile("(.+?)\\s+([A-Za-z_$][\\w$]*)$");
+            Pattern.compile("(.+?)\\s+([A-Za-z_$][\\w$]*)(\\s*(?:\\[\\s*\\])*)$");
 
     private JavaParameterParser() {}
 
@@ -40,7 +40,7 @@ public final class JavaParameterParser {
         Matcher matcher = PARAMETER.matcher(value);
         if (!matcher.matches()) return null;
 
-        String type = normalizeParameterType(matcher.group(1));
+        String type = normalizeParameterType(matcher.group(1) + matcher.group(3));
         String name = matcher.group(2);
         if (type.isEmpty() || name.isEmpty()) return null;
 
