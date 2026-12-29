@@ -47,20 +47,66 @@ public final class JavaMethodParser {
     }
 
     public static ArrayList<MethodInfo> parse(String source) {
+        if (source == null) return new ArrayList<>();
+        return parse(source, 0, source.length());
+    }
+
+    /**
+     * Parses direct members of the supplied class body only. Nested classes,
+     * anonymous classes, and method bodies are skipped as balanced blocks so
+     * their methods are never incorrectly attributed to the enclosing class.
+     */
+    public static ArrayList<MethodInfo> parse(
+            String source, int bodyStart, int bodyEnd) {
         ArrayList<MethodInfo> result = new ArrayList<>();
         if (source == null || source.isEmpty()) return result;
 
         String code = JavaSourceParser.maskCommentsAndLiterals(source);
-        int cursor = 0;
-        while (cursor < code.length()) {
-            int publicIndex = findPublicKeyword(code, cursor);
-            if (publicIndex < 0) break;
+        int start = Math.max(0, Math.min(bodyStart, code.length()));
+        int limit = Math.max(start, Math.min(bodyEnd, code.length()));
+        int cursor = start;
 
-            MethodInfo method = parseDeclarationAt(code, publicIndex);
-            cursor = publicIndex + "public".length();
-            if (method != null) result.add(method);
+        while (cursor < limit) {
+            cursor = skipWhitespace(code, cursor);
+            if (cursor >= limit) break;
+
+            int terminator = findMemberTerminator(code, cursor, limit);
+            if (terminator < 0) break;
+
+            int publicIndex = findPublicKeyword(code, cursor);
+            if (publicIndex >= 0 && publicIndex < terminator) {
+                MethodInfo method = parseDeclarationAt(code, publicIndex);
+                if (method != null) result.add(method);
+            }
+
+            char end = code.charAt(terminator);
+            if (end == '{') {
+                int close = findMatching(code, terminator, '{', '}');
+                if (close < 0 || close >= limit) break;
+                cursor = close + 1;
+            } else {
+                cursor = terminator + 1;
+            }
         }
         return result;
+    }
+
+    private static int findMemberTerminator(String source, int from, int limit) {
+        int paren = 0;
+        int angle = 0;
+        int bracket = 0;
+        for (int i = from; i < limit; i++) {
+            char c = source.charAt(i);
+            if (c == '(') paren++;
+            else if (c == ')' && paren > 0) paren--;
+            else if (c == '<' && paren == 0) angle++;
+            else if (c == '>' && paren == 0 && angle > 0) angle--;
+            else if (c == '[') bracket++;
+            else if (c == ']' && bracket > 0) bracket--;
+            else if ((c == '{' || c == ';') && paren == 0
+                    && angle == 0 && bracket == 0) return i;
+        }
+        return -1;
     }
 
     private static MethodInfo parseDeclarationAt(String source, int publicIndex) {
