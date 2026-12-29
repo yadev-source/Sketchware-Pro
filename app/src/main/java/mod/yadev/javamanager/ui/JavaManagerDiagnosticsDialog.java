@@ -38,12 +38,16 @@ public final class JavaManagerDiagnosticsDialog {
 
         int errors = 0;
         int warnings = 0;
+        int unsupportedTypes = 0;
         for (JavaMethodDiagnostic diagnostic : diagnostics) {
             if (diagnostic.getSeverity() == JavaMethodDiagnostic.Severity.ERROR) {
                 errors++;
             } else if (diagnostic.getSeverity()
                     == JavaMethodDiagnostic.Severity.WARNING) {
                 warnings++;
+            }
+            if ("UNSUPPORTED_PARAMETER_TYPE".equals(diagnostic.getCode())) {
+                unsupportedTypes++;
             }
         }
 
@@ -54,9 +58,10 @@ public final class JavaManagerDiagnosticsDialog {
 
         TextView summary = text(activity,
                 "Generated blocks: " + generatedCount
-                        + "\nDiagnostics: " + diagnostics.size()
+                        + "\nFailed / flagged: " + diagnostics.size()
                         + "  •  Errors: " + errors
-                        + "  •  Warnings: " + warnings,
+                        + "  •  Warnings: " + warnings
+                        + "\nUnsupported parameter types: " + unsupportedTypes,
                 15, primaryTextColor);
         summary.setPadding(0, dp(activity, 8), 0, dp(activity, 14));
         content.addView(summary, new LinearLayout.LayoutParams(
