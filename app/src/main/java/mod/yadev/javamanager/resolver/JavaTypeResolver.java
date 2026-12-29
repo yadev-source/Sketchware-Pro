@@ -64,6 +64,13 @@ public final class JavaTypeResolver {
                 && projectIndex.containsFullName(canonicalType.replaceAll("\\s+", ""));
     }
 
+    /** Returns all project classes in stable FQN order for palette construction. */
+    public List<JavaProjectClassIndex.ClassEntry> getProjectClasses() {
+        return projectIndex == null
+                ? java.util.Collections.<JavaProjectClassIndex.ClassEntry>emptyList()
+                : projectIndex.getAllClasses();
+    }
+
     /** Returns whether an indexed project type is assignable to expectedType. */
     public boolean isAssignableTo(String actualType, String expectedType) {
         if (actualType == null || expectedType == null) return false;
