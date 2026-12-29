@@ -90,7 +90,17 @@ public final class JavaBlockGenerator {
             }
             if (parameterType == null) return null;
 
-            specParts.add(parameter.name + " " + parameterType.getParameterPlaceholder());
+            String placeholder = parameterType.getParameterPlaceholder();
+            // BlockUtil parses custom menu variable specs as
+            // %m.<typeName>.<variableName>. A project FQN must remain in the
+            // middle segment; the parameter name occupies the final segment.
+            if (projectIndex != null
+                    && "v".equals(parameterType.getBlockType())
+                    && projectIndex.containsFullName(parameterType.getTypeName())) {
+                placeholder = "%m." + parameterType.getTypeName()
+                        + "." + parameter.name;
+            }
+            specParts.add(parameter.name + " " + placeholder);
             // Keep the original Java parameter index because Context parameters
             // are hidden from the block but still occupy a Java call position.
             codeArgs.add(parameterType.formatArgument(parameterIndex + 1));
