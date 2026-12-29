@@ -7,8 +7,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import mod.yadev.javamanager.parser.JavaClassParser;
+import mod.yadev.javamanager.parser.JavaParameterParser;
+import mod.yadev.javamanager.parser.JavaSourceParser;
 
 /**
  * Project-wide index of Java classes and their source dependencies.
@@ -57,6 +61,40 @@ public final class JavaProjectClassIndex {
         JavaClassParser.ClassInfo info = JavaClassParser.parse(source, fileName);
         if (info != null) {
             addClass(info.packageName, info.className, info.fullClassName, sourcePath);
+        }
+    }
+
+    /**
+     * Indexes project-local superclass and interface relationships after all
+     * source classes have been registered.
+     */
+    public void addDeclaredRelationships(String source, String fileName) {
+        JavaClassParser.ClassInfo info = JavaClassParser.parse(source, fileName);
+        if (info == null) return;
+
+        String code = JavaSourceParser.maskAnnotations(
+                JavaSourceParser.maskCommentsAndLiterals(source));
+        Pattern declaration = Pattern.compile("\\bclass\\s+"
+                + Pattern.quote(info.className) + "\\b([^\\{]*)\\{");
+        Matcher headerMatcher = declaration.matcher(code);
+        if (!headerMatcher.find()) return;
+        String header = headerMatcher.group(1);
+        JavaTypeResolver resolver = JavaTypeResolver.fromSource(
+                source, info.packageName, info.className, this);
+
+        Matcher parent = Pattern.compile(
+                "\\bextends\\s+([\\w.$]+(?:\\s*<[^{};]+>)?)").matcher(header);
+        if (parent.find()) {
+            String resolved = resolver.resolveType(parent.group(1));
+            if (resolved != null) addTypeDependencies(info.fullClassName, resolved);
+        }
+
+        Matcher interfaces = Pattern.compile("\\bimplements\\s+(.+)$").matcher(header);
+        if (interfaces.find()) {
+            for (String item : JavaParameterParser.split(interfaces.group(1))) {
+                String resolved = resolver.resolveType(item.trim());
+                if (resolved != null) addTypeDependencies(info.fullClassName, resolved);
+            }
         }
     }
 
