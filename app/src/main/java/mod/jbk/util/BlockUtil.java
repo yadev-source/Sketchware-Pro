@@ -70,7 +70,7 @@ public class BlockUtil {
             default -> null;
         };
     }
-    private static boolean isQualifiedTypeName(String value) {
+    static boolean isQualifiedTypeName(String value) {
         if (value == null || value.isEmpty()) return false;
 
         int segmentStart = 0;
