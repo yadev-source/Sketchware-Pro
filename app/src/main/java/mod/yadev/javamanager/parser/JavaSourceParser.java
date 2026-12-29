@@ -62,7 +62,7 @@ public final class JavaSourceParser {
 
             for (int j = i; j < end; j++) {
                 char c = source.charAt(j);
-                if (c != '\\n' && c != '\\r') out.setCharAt(j, ' ');
+                if (c != '\n' && c != '\r') out.setCharAt(j, ' ');
             }
             i = end - 1;
         }
