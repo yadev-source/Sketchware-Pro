@@ -111,6 +111,29 @@ public final class JavaProjectClassIndex {
         return Collections.unmodifiableList(new ArrayList<>(values));
     }
 
+    /**
+     * Finds project classes referenced by a resolved type expression, including
+     * nested generic arguments and array component types, and records edges.
+     */
+    public void addTypeDependencies(String fromClass, String resolvedType) {
+        if (isEmpty(fromClass) || isEmpty(resolvedType)) return;
+        for (String candidate : byFullName.keySet()) {
+            int offset = resolvedType.indexOf(candidate);
+            while (offset >= 0) {
+                int end = offset + candidate.length();
+                boolean left = offset == 0
+                        || !Character.isJavaIdentifierPart(resolvedType.charAt(offset - 1));
+                boolean right = end == resolvedType.length()
+                        || !Character.isJavaIdentifierPart(resolvedType.charAt(end));
+                if (left && right) {
+                    addDependency(fromClass, candidate);
+                    break;
+                }
+                offset = resolvedType.indexOf(candidate, offset + 1);
+            }
+        }
+    }
+
     public Map<String, List<String>> getDependencySnapshot() {
         Map<String, List<String>> copy = new HashMap<>();
         for (Map.Entry<String, Set<String>> entry : dependencies.entrySet()) {
