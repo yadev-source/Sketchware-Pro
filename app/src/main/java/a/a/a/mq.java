@@ -45,8 +45,10 @@ public class mq {
                 return new Gx(typeName);
 
             case "p":
-            case "m":
                 return new Gx(b(typeName));
+
+            case "m":
+                return new Gx(getMenuTypeName(typeName));
 
             default:
                 return null;
@@ -112,6 +114,46 @@ public class mq {
             }
         }
         return paramClass;
+    }
+
+    /**
+     * Resolves the expected type carried by a menu socket. Project-class
+     * More Block parameters encode the FQN followed by the parameter name.
+     */
+    public static String getMenuTypeName(String menuType) {
+        if (menuType == null) return "";
+
+        if (isQualifiedTypeName(menuType)) return menuType;
+
+        int lastSeparator = menuType.lastIndexOf('.');
+        if (lastSeparator > 0 && lastSeparator < menuType.length() - 1) {
+            String candidate = menuType.substring(0, lastSeparator);
+            if (isQualifiedTypeName(candidate)) return candidate;
+        }
+
+        return b(menuType);
+    }
+
+    private static boolean isQualifiedTypeName(String value) {
+        if (value == null || value.isEmpty()) return false;
+
+        int segmentStart = 0;
+        boolean hasSeparator = false;
+        for (int i = 0; i <= value.length(); i++) {
+            if (i != value.length() && value.charAt(i) != '.') continue;
+            if (i == segmentStart
+                    || !Character.isJavaIdentifierStart(value.charAt(segmentStart))) {
+                return false;
+            }
+            for (int j = segmentStart + 1; j < i; j++) {
+                if (!Character.isJavaIdentifierPart(value.charAt(j))) return false;
+            }
+            if (i < value.length()) {
+                hasSeparator = true;
+                segmentStart = i + 1;
+            }
+        }
+        return hasSeparator;
     }
 
     /**
