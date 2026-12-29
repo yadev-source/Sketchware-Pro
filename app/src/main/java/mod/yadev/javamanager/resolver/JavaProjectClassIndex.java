@@ -89,9 +89,14 @@ public final class JavaProjectClassIndex {
             if (resolved != null) addTypeDependencies(info.fullClassName, resolved);
         }
 
-        Matcher interfaces = Pattern.compile("\\bimplements\\s+(.+)$").matcher(header);
+        Matcher interfaces = Pattern.compile("\\bimplements\\s+([\\s\\S]+)$").matcher(header);
         if (interfaces.find()) {
-            for (String item : JavaParameterParser.split(interfaces.group(1))) {
+            String interfaceList = interfaces.group(1);
+            int permitsIndex = interfaceList.indexOf(" permits ");
+            if (permitsIndex >= 0) {
+                interfaceList = interfaceList.substring(0, permitsIndex);
+            }
+            for (String item : JavaParameterParser.split(interfaceList)) {
                 String resolved = resolver.resolveType(item.trim());
                 if (resolved != null) addTypeDependencies(info.fullClassName, resolved);
             }
