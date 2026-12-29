@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
+import mod.yadev.javamanager.resolver.JavaProjectClassIndex;
+
 
 /**
  * Central registry for Java-to-Sketchware type mappings used by Java Manager.
@@ -109,6 +111,22 @@ public final class JavaTypeRegistry {
         JavaTypeInfo info = find(javaType);
         if (info == null || info.getParameterPlaceholder() == null) return null;
         return info;
+    }
+
+    /**
+     * Resolves a scalar project class as a native Sketchware custom-object socket.
+     * The "%v.<fully-qualified-class>" spec is parsed by BlockBean into a custom Gx type.
+     */
+    public static JavaTypeInfo forProjectParameterType(
+            String javaType, JavaProjectClassIndex projectIndex) {
+        String normalized = normalize(javaType);
+        if (projectIndex == null || normalized.isEmpty()
+                || normalized.indexOf('<') >= 0 || normalized.indexOf('>') >= 0
+                || normalized.indexOf('[') >= 0 || normalized.indexOf(']') >= 0
+                || !projectIndex.containsFullName(normalized)) {
+            return null;
+        }
+        return info(normalized, "v", normalized, "%v." + normalized, "", false);
     }
 
     /** True when the parameter is supplied automatically by the generated Activity. */
