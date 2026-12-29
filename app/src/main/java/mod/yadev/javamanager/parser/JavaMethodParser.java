@@ -197,7 +197,7 @@ public final class JavaMethodParser {
 
         String parameters = source.substring(openParen + 1, closeParen).trim();
         return new MethodInfo(modifiers.toString(),
-                JavaSourceParser.normalizeType(resolvedReturnType.toString()), methodName, parameters);
+                resolvedReturnType.toString().replaceAll("\\s+", ""), methodName, parameters);
     }
 
     private static int findPublicKeyword(String source, int from) {
