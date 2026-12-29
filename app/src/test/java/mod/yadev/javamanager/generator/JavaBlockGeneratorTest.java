@@ -63,7 +63,7 @@ public class JavaBlockGeneratorTest {
                 "java_method_feed", signature, "_String", index);
 
         assertNotNull(definition);
-        assertEquals("Animal.feed this %m.sample~Animal food %s", definition.get("spec"));
+        assertEquals("Animal.feed this %m.Animal food %s", definition.get("spec"));
         assertEquals("%1$s.feed(%2$s);", definition.get("code"));
     }
 
@@ -88,7 +88,7 @@ public class JavaBlockGeneratorTest {
                 "java_method_bind", signature, "_Context_String", index);
 
         assertNotNull(definition);
-        assertEquals("Animal.bind this %m.sample~Animal context %s name %s",
+        assertEquals("Animal.bind this %m.Animal context %s name %s",
                 definition.get("spec"));
         assertEquals("%1$s.bind(getApplicationContext(), %2$s);",
                 definition.get("code"));
