@@ -16,7 +16,7 @@ public final class JavaParameterParser {
         public final String type;
         public final String name;
 
-        private ParameterInfo(String type, String name) {
+        public ParameterInfo(String type, String name) {
             this.type = type;
             this.name = name;
         }
