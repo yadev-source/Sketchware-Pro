@@ -129,6 +129,10 @@ public class mq {
         if (lastSeparator > 0 && lastSeparator < menuType.length() - 1) {
             String candidate = menuType.substring(0, lastSeparator);
             if (isQualifiedTypeName(candidate)) return candidate;
+
+            // Built-in More Block types also append the parameter name.
+            String mappedCandidate = b(candidate);
+            if (!candidate.equals(mappedCandidate)) return mappedCandidate;
         }
 
         return b(menuType);
