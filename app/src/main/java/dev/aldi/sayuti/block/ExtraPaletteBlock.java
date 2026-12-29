@@ -27,6 +27,7 @@ import mod.hey.studios.editor.view.IdGenerator;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import mod.hilal.saif.activities.tools.ConfigActivity;
 import mod.hilal.saif.blocks.BlocksHandler;
+import mod.jbk.util.BlockUtil;
 import mod.yadev.JavaManagerBlocks;
 import mod.yadev.javamanager.parser.JavaFieldDeclarationParser;
 import mod.yadev.javamanager.resolver.JavaTypeResolver;
@@ -257,6 +258,16 @@ public class ExtraPaletteBlock {
         String resolvedType = projectTypeResolver == null
                 ? null : projectTypeResolver.resolveType(declaredType);
         String typeName = resolvedType == null ? declaredType : resolvedType;
+
+        // Keep project FQNs intact in the native menu socket metadata.
+        // The native parser truncates raw dotted menu names at the first dot,
+        // so encode project types exactly as JavaManager method sockets do.
+        if (projectTypeResolver != null
+                && resolvedType != null
+                && projectTypeResolver.isProjectType(resolvedType)) {
+            String encodedType = BlockUtil.encodeQualifiedMenuType(resolvedType);
+            if (encodedType != null) typeName = encodedType;
+        }
 
         String blockType = switch (typeName) {
             case "boolean", "Boolean" -> "b";
