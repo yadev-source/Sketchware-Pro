@@ -38,7 +38,7 @@ public class JavaBlockGeneratorTest {
                 "Target", "sample.Target", method, true, false,
                 "java_method_consume", signature, "_sample.Animal", index);
 
-        assertEquals("Target.consume animal %m.sample.Animal", definition.get("spec"));
+        assertEquals("Target.consume animal %m.sample~Animal", definition.get("spec"));
         assertEquals("sample.Target.consume(%1$s);", definition.get("code"));
         assertEquals(" ", definition.get("type"));
     }
@@ -63,7 +63,7 @@ public class JavaBlockGeneratorTest {
                 "java_method_feed", signature, "_String", index);
 
         assertNotNull(definition);
-        assertEquals("Animal.feed this %m.sample.Animal food %s", definition.get("spec"));
+        assertEquals("Animal.feed this %m.sample~Animal food %s", definition.get("spec"));
         assertEquals("%1$s.feed(%2$s);", definition.get("code"));
     }
 
@@ -88,7 +88,7 @@ public class JavaBlockGeneratorTest {
                 "java_method_bind", signature, "_Context_String", index);
 
         assertNotNull(definition);
-        assertEquals("Animal.bind this %m.sample.Animal context %s name %s",
+        assertEquals("Animal.bind this %m.sample~Animal context %s name %s",
                 definition.get("spec"));
         assertEquals("%1$s.bind(getApplicationContext(), %2$s);",
                 definition.get("code"));
