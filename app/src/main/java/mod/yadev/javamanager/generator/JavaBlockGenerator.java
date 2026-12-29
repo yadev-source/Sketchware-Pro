@@ -62,9 +62,10 @@ public final class JavaBlockGenerator {
                     JavaTypeRegistry.forProjectParameterType(fullClassName, projectIndex);
             if (receiverType == null) return null;
 
-            // Receiver is the first visible socket and uses the same FQN menu
-            // mechanism as project-object method parameters.
-            specParts.add("this " + receiverType.getParameterPlaceholder().replace('.', '~'));
+            // Native menu sockets compare their class metadata exactly.
+            // Use the unique simple project type here; the generator retains
+            // the full class name separately for Java source generation.
+            specParts.add("this %m." + nativeProjectMenuType(fullClassName, projectIndex));
             codeArgs.add(receiverType.formatArgument(socketIndex++));
         }
 
@@ -89,7 +90,8 @@ public final class JavaBlockGenerator {
             String parameterPlaceholder = parameterType.getParameterPlaceholder();
             if (projectIndex != null
                     && projectIndex.containsFullName(parameterType.getJavaType())) {
-                parameterPlaceholder = parameterPlaceholder.replace('.', '~');
+                parameterPlaceholder = "%m."
+                        + nativeProjectMenuType(parameterType.getJavaType(), projectIndex);
             }
             specParts.add(parameter.name + " " + parameterPlaceholder);
             codeArgs.add(parameterType.formatArgument(socketIndex++));
@@ -123,6 +125,18 @@ public final class JavaBlockGenerator {
         definition.put("javaSignature", legacySignature);
         definition.put("javaCanonicalSignature", signature.getCanonicalKey());
         return definition;
+    }
+
+    private static String nativeProjectMenuType(
+            String fullClassName, JavaProjectClassIndex projectIndex) {
+        if (projectIndex == null || isEmpty(fullClassName)) return fullClassName;
+        int separator = fullClassName.lastIndexOf('.');
+        String simpleName = separator >= 0
+                ? fullClassName.substring(separator + 1) : fullClassName;
+        if (projectIndex.findAllBySimpleName(simpleName).size() == 1) {
+            return simpleName;
+        }
+        return fullClassName.replace('.', '~');
     }
 
     private static String join(List<String> values, String separator) {
