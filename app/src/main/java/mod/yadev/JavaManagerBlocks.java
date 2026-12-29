@@ -262,6 +262,10 @@ public final class JavaManagerBlocks {
         }
     }
 
+    private static boolean isContextType(String type) {
+        return "Context".equals(type);
+    }
+
     private static String blockTypeForReturn(String type) {
         switch (type) {
             case "void": return " ";
