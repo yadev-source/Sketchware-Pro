@@ -23,6 +23,7 @@ import mod.yadev.javamanager.parser.JavaSourceParser;
 import mod.yadev.javamanager.types.JavaTypeRegistry;
 import mod.yadev.javamanager.resolver.JavaBlockDefinitionResolver;
 import mod.yadev.javamanager.resolver.JavaTypeResolver;
+import mod.yadev.javamanager.resolver.JavaProjectClassIndex;
 import mod.yadev.javamanager.diagnostics.JavaMethodDiagnostic;
 import mod.yadev.javamanager.diagnostics.JavaMethodValidator;
 
@@ -149,8 +150,10 @@ public final class JavaManagerBlocks {
                         ArrayList<HashMap<String, Object>> definitions = new ArrayList<>();
                         ArrayList<JavaMethodDiagnostic> diagnostics = new ArrayList<>();
                         Map<String, String> addedNames = new HashMap<>();
+                        JavaProjectClassIndex projectIndex = buildProjectClassIndex(files);
                         for (File file : files) {
-                            addJavaFileBlocks(file, definitions, addedNames, diagnostics);
+                            addJavaFileBlocks(
+                                    file, definitions, addedNames, diagnostics, projectIndex);
                         }
                         synchronized (DIAGNOSTICS) {
                             DIAGNOSTICS.put(scId, diagnostics);
@@ -158,6 +161,17 @@ public final class JavaManagerBlocks {
                         return definitions;
                     }
                 });
+    }
+
+    /** Builds a shared class index before any method signatures are resolved. */
+    private static JavaProjectClassIndex buildProjectClassIndex(ArrayList<File> files) {
+        JavaProjectClassIndex index = new JavaProjectClassIndex();
+        for (File file : files) {
+            String source = FileUtil.readFile(file.getAbsolutePath());
+            if (source == null || source.trim().isEmpty()) continue;
+            index.addParsedSource(source, file.getName(), file.getAbsolutePath());
+        }
+        return index;
     }
 
     private static ArrayList<File> collectProjectJavaFiles(String scId) {
@@ -202,7 +216,8 @@ public final class JavaManagerBlocks {
             File file,
             ArrayList<HashMap<String, Object>> blocks,
             Map<String, String> addedNames,
-            ArrayList<JavaMethodDiagnostic> diagnostics) {
+            ArrayList<JavaMethodDiagnostic> diagnostics,
+            JavaProjectClassIndex projectIndex) {
         String source = FileUtil.readFile(file.getAbsolutePath());
         if (source == null || source.trim().isEmpty()) {
             diagnostics.add(new JavaMethodDiagnostic(
@@ -231,7 +246,7 @@ public final class JavaManagerBlocks {
         String className = classInfo.className;
         String fullClassName = classInfo.fullClassName;
         JavaTypeResolver typeResolver = JavaTypeResolver.fromSource(
-                source, classInfo.packageName, className);
+                source, classInfo.packageName, className, projectIndex);
         boolean canCreateDefaultInstance = classInfo.canCreateDefaultInstance;
         boolean canCreateContextInstance = classInfo.canCreateContextInstance;
 
@@ -277,6 +292,7 @@ public final class JavaManagerBlocks {
                             new JavaParameterParser.ParameterInfo(
                                     resolvedParameterType, parameter.name);
                     parsedParameters.add(resolvedParameter);
+                    projectIndex.addTypeDependencies(fullClassName, resolvedParameterType);
                     signatureParts.add(JavaTypeRegistry.isContextType(resolvedParameterType)
                             ? "Context" : resolvedParameterType);
                 }
@@ -295,6 +311,28 @@ public final class JavaManagerBlocks {
                                 + "' is ambiguous because of conflicting wildcard imports."));
                 continue;
             }
+            projectIndex.addTypeDependencies(fullClassName, resolvedReturnType);
+
+            boolean unsupportedProjectParameter = false;
+            for (JavaParameterParser.ParameterInfo parameter : parsedParameters) {
+                if (projectIndex.containsProjectTypeReference(parameter.type)
+                        && JavaTypeRegistry.forParameterType(parameter.type) == null
+                        && !JavaTypeRegistry.isContextType(parameter.type)) {
+                    diagnostics.add(new JavaMethodDiagnostic(
+                            JavaMethodDiagnostic.Severity.WARNING,
+                            "PROJECT_CLASS_PARAMETER_UNSUPPORTED",
+                            file.getAbsolutePath(),
+                            className,
+                            parsedMethod.methodName,
+                            "Parameter '" + parameter.name + "' resolves to project type '"
+                                    + parameter.type + "', but Java Manager has no typed "
+                                    + "Logic Editor socket mapping for this custom class yet."));
+                    unsupportedProjectParameter = true;
+                    break;
+                }
+            }
+            if (unsupportedProjectParameter) continue;
+
             JavaMethodInfo method = new JavaMethodInfo(
                     parsedMethod.modifiers,
                     resolvedReturnType,
