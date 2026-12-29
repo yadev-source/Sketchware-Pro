@@ -181,9 +181,6 @@ public class VariableItemView extends LinearLayout {
                     int itemId = item.getItemId();
                     if (itemId == R.id.variables) {
                         // variables list
-                        ArrayList<VariableItem> allVariables =
-                                new ArrayList<>(variableItems);
-                        allVariables.addAll(projectClassVariableList);
                         adapter.setData(allVariables);
                     } else if (itemId == R.id.views) {
                         // views list
