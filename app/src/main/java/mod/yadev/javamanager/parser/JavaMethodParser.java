@@ -46,9 +46,24 @@ public final class JavaMethodParser {
         }
     }
 
+    /**
+     * Compatibility parser for callers without class-body offsets.
+     * JavaManagerBlocks uses the scoped overload below.
+     */
     public static ArrayList<MethodInfo> parse(String source) {
-        if (source == null) return new ArrayList<>();
-        return parse(source, 0, source.length());
+        ArrayList<MethodInfo> result = new ArrayList<>();
+        if (source == null || source.isEmpty()) return result;
+
+        String code = JavaSourceParser.maskCommentsAndLiterals(source);
+        int cursor = 0;
+        while (cursor < code.length()) {
+            int publicIndex = findPublicKeyword(code, cursor);
+            if (publicIndex < 0) break;
+            MethodInfo method = parseDeclarationAt(code, publicIndex);
+            cursor = publicIndex + "public".length();
+            if (method != null) result.add(method);
+        }
+        return result;
     }
 
     /**
