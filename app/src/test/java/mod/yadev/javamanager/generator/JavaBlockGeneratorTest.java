@@ -45,7 +45,7 @@ public class JavaBlockGeneratorTest {
 
         assertEquals("Target.consume animal %m.sample.Animal.animal",
                 definition.get("spec"));
-        assertEquals("sample.Target.consume(%1$s)",
+        assertEquals("sample.Target.consume(%1$s);",
                 definition.get("code"));
         assertEquals(" ",
                 definition.get("type"));
