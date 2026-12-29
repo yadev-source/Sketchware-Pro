@@ -2,8 +2,13 @@ package mod.yadev.javamanager.resolver;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+
+import mod.yadev.javamanager.parser.JavaFieldDeclarationParser;
 
 public class JavaProjectClassIndexTest {
 
@@ -40,6 +45,26 @@ public class JavaProjectClassIndexTest {
                 "InternalAnimal.java");
 
         assertTrue(index.containsFullName("sample.InternalAnimal"));
+    }
+
+    @Test
+    public void resolvesCustomFieldTypeForLogicPaletteAndMenuSockets() {
+        JavaProjectClassIndex index = createIndex();
+        JavaTypeResolver resolver = JavaTypeResolver.fromSource(
+                "package sample; import sample.Dog; public class Main {}",
+                "sample",
+                "Main",
+                index);
+
+        List<JavaFieldDeclarationParser.FieldInfo> fields =
+                JavaFieldDeclarationParser.parse("private Dog selectedDog;");
+
+        assertEquals(1, fields.size());
+        String resolvedType = resolver.resolveType(fields.get(0).type);
+        assertEquals("sample.Dog", resolvedType);
+        assertTrue(resolver.isProjectType(resolvedType));
+        assertTrue(resolver.isAssignableTo(resolvedType, "sample.Animal"));
+        assertFalse(resolver.isAssignableTo(resolvedType, "sample.Cat"));
     }
 
     @Test
