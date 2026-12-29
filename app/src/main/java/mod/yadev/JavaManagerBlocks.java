@@ -54,7 +54,7 @@ public final class JavaManagerBlocks {
     }
 
     /** Adds class-name headers and the methods belonging to each class. */
-    public static void primaryBlocksE(
+    public static void populateJavaManagerPalette(
             LogicEditorActivity logicEditorActivity, int titleBgColor) {
         if (logicEditorActivity == null) return;
 
