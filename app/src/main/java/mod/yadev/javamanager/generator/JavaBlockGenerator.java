@@ -86,8 +86,12 @@ public final class JavaBlockGenerator {
             }
             if (parameterType == null) return null;
 
-            specParts.add(parameter.name + " "
-                    + parameterType.getParameterPlaceholder());
+            String parameterPlaceholder = parameterType.getParameterPlaceholder();
+            if (projectIndex != null
+                    && projectIndex.containsFullName(parameterType.getJavaType())) {
+                parameterPlaceholder = parameterPlaceholder.replace('.', '~');
+            }
+            specParts.add(parameter.name + " " + parameterPlaceholder);
             codeArgs.add(parameterType.formatArgument(socketIndex++));
         }
 
