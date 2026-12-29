@@ -64,7 +64,7 @@ public final class JavaBlockGenerator {
 
             // Receiver is the first visible socket and uses the same FQN menu
             // mechanism as project-object method parameters.
-            specParts.add("this " + receiverType.getParameterPlaceholder());
+            specParts.add("this " + receiverType.getParameterPlaceholder().replace('.', '~'));
             codeArgs.add(receiverType.formatArgument(socketIndex++));
         }
 
