@@ -32,6 +32,17 @@ public class JavaProjectClassIndexTest {
     }
 
     @Test
+    public void indexesPackagePrivateTopLevelClasses() {
+        JavaProjectClassIndex index = new JavaProjectClassIndex();
+        index.addParsedSource(
+                "package sample; final class InternalAnimal {}",
+                "InternalAnimal.java",
+                "InternalAnimal.java");
+
+        assertTrue(index.containsFullName("sample.InternalAnimal"));
+    }
+
+    @Test
     public void acceptsExactType() {
         JavaProjectClassIndex index = createIndex();
 
