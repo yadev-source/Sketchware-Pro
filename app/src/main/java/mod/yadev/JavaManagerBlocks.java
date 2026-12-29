@@ -17,6 +17,8 @@ import mod.yadev.javamanager.parser.JavaClassParser;
 import mod.yadev.javamanager.parser.JavaMethodParser;
 import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.parser.JavaSourceParser;
+import mod.yadev.javamanager.types.JavaTypeInfo;
+import mod.yadev.javamanager.types.JavaTypeRegistry;
 
 /**
  * Builds Logic Editor blocks from public methods in project Java source files.
@@ -209,26 +211,30 @@ public final class JavaManagerBlocks {
                     }
 
                     // Context is supplied by the generated Activity; it is not a user socket.
-                    if (isContextType(parameter.type)) {
+                    if (JavaTypeRegistry.isContextType(parameter.type)) {
                         codeArgs.add("getApplicationContext()");
                         signatureParts.add("Context");
                         continue;
                     }
 
-                    String placeholder = specPlaceholderForParam(parameter.type);
-                    if (placeholder == null) {
+                    JavaTypeInfo parameterType =
+                            JavaTypeRegistry.forParameterType(parameter.type);
+                    if (parameterType == null) {
                         supported = false;
                         break;
                     }
-                    specParts.add(parameter.name + " " + placeholder);
+
+                    specParts.add(parameter.name + " "
+                            + parameterType.getParameterPlaceholder());
                     // Keep the original Java parameter position for Sketchware's %N$s tokens.
-                    codeArgs.add(codeArgForParam(parameter.type, parameterIndex + 1));
+                    codeArgs.add(parameterType.formatArgument(parameterIndex + 1));
                     signatureParts.add(parameter.type);
                 }
             }
             if (!supported) continue;
 
-            String blockType = blockTypeForReturn(returnType);
+            JavaTypeInfo returnTypeInfo = JavaTypeRegistry.forReturnType(returnType);
+            String blockType = returnTypeInfo.getBlockType();
             if (blockType == null) continue;
 
             String signature = signatureParts.isEmpty() ? "" : "_" + joinStrings(signatureParts, "_");
@@ -248,7 +254,7 @@ public final class JavaManagerBlocks {
             HashMap<String, Object> map = new HashMap<>();
             map.put("name", blockName);
             map.put("type", blockType);
-            map.put("typeName", typeNameForReturn(returnType));
+            map.put("typeName", returnTypeInfo.getTypeName());
             map.put("code", code);
             map.put("color", BLOCK_COLOR);
             map.put("palette", "-1");
@@ -259,112 +265,6 @@ public final class JavaManagerBlocks {
             map.put("javaStatic", isStatic);
             map.put("javaSignature", signature);
             blocks.add(map);
-        }
-    }
-
-    private static boolean isContextType(String type) {
-        return "Context".equals(type);
-    }
-
-    private static String blockTypeForReturn(String type) {
-        switch (type) {
-            case "void": return " ";
-            case "String":
-            case "CharSequence": return "s";
-            case "boolean":
-            case "Boolean": return "b";
-    
-            case "byte": case "short": case "int": case "long":
-            case "float": case "double": case "Byte": case "Short":
-            case "Integer": case "Long": case "Float": case "Double":
-            case "Number": return "d";
-    
-            case "HashMap<String,Object>":
-            case "Map<String,Object>": return "a";
-    
-            case "List<String>":
-            case "ArrayList<String>":
-            case "List<Double>":
-            case "ArrayList<Double>":
-            case "List<HashMap<String,Object>>":
-            case "ArrayList<HashMap<String,Object>>":
-                return "l";
-    
-            default: return "v";
-        }
-    }
-
-    private static String typeNameForReturn(String type) {
-        switch (type) {
-            case "List<String>":
-            case "ArrayList<String>":
-                return "List String";
-    
-            case "List<Double>":
-            case "ArrayList<Double>":
-                return "List Number";
-    
-            case "List<HashMap<String,Object>>":
-            case "ArrayList<HashMap<String,Object>>":
-                return "List Map";
-    
-            default:
-                return type.equals("void") || type.equals("String")
-                        || type.equals("CharSequence")
-                        || type.equals("boolean")
-                        || type.equals("Boolean")
-                        || type.matches("(byte|short|int|long|float|double|Byte|Short|Integer|Long|Float|Double|Number)")
-                        ? "" : type;
-        }
-    }
-
-    private static String specPlaceholderForParam(String type) {
-        switch (type) {
-            case "String":
-            case "CharSequence":
-                return "%s";
-    
-            case "byte": case "short": case "int": case "long":
-            case "float": case "double": case "Byte": case "Short":
-            case "Integer": case "Long": case "Float": case "Double":
-            case "Number":
-                return "%d";
-    
-            case "boolean":
-            case "Boolean":
-                return "%b";
-    
-            case "HashMap<String,Object>":
-            case "Map<String,Object>":
-                return "%m.varMap";
-    
-            case "List<String>":
-            case "ArrayList<String>":
-                return "%m.listStr";
-    
-            case "List<Double>":
-            case "ArrayList<Double>":
-                return "%m.listInt";
-    
-            case "List<HashMap<String,Object>>":
-            case "ArrayList<HashMap<String,Object>>":
-                return "%m.listMap";
-    
-            default:
-                return null;
-        }
-    }
-
-    private static String codeArgForParam(String type, int index) {
-        String value = "%" + index + "$s";
-        switch (type) {
-            case "byte": case "Byte": return "(byte)" + value;
-            case "short": case "Short": return "(short)" + value;
-            case "int": case "Integer": return "(int)" + value;
-            case "long": case "Long": return "(long)" + value;
-            case "float": case "Float": return "(float)" + value;
-            case "double": case "Double": case "Number": return "(double)" + value;
-            default: return value;
         }
     }
 
