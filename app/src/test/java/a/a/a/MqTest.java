@@ -25,6 +25,14 @@ public class MqTest {
     @Test
     public void preservesBuiltInMenuTypeMapping() {
         assertEquals("Map", mq.getMenuTypeName("varMap"));
+        assertEquals("Map", mq.getMenuTypeName("varMap.value"));
         assertEquals("ListInt", mq.getMenuTypeName("listInt"));
+        assertEquals("Intent", mq.getMenuTypeName("intent.intentVariable"));
+    }
+
+    @Test
+    public void parsesCompleteMoreBlockSocketSpec() {
+        Gx info = mq.a("consume %m.sample.model.Animal.animal").get(0);
+        org.junit.Assert.assertTrue(info.b("sample.model.Animal"));
     }
 }
