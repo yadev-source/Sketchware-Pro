@@ -21,6 +21,7 @@ import mod.yadev.javamanager.generator.JavaBlockGenerator;
 import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.parser.JavaSourceParser;
 import mod.yadev.javamanager.types.JavaTypeRegistry;
+import mod.yadev.javamanager.resolver.JavaBlockDefinitionResolver;
 
 /**
  * Builds Logic Editor blocks from public methods in project Java source files.
@@ -29,7 +30,6 @@ import mod.yadev.javamanager.types.JavaTypeRegistry;
 public final class JavaManagerBlocks {
 
     private static final String BLOCK_PREFIX = "yadev_java_";
-    private static final Map<String, CacheEntry> CACHE = new HashMap<>();
     private static String currentProjectId;
 
     private JavaManagerBlocks() {}
@@ -40,16 +40,6 @@ public final class JavaManagerBlocks {
 
     public static synchronized String getCurrentProjectId() {
         return currentProjectId;
-    }
-
-    private static final class CacheEntry {
-        final long signature;
-        final ArrayList<HashMap<String, Object>> definitions;
-
-        CacheEntry(long signature, ArrayList<HashMap<String, Object>> definitions) {
-            this.signature = signature;
-            this.definitions = definitions;
-        }
     }
 
     /** Adds dynamic Java method definitions to the block definition list. */
@@ -96,38 +86,47 @@ public final class JavaManagerBlocks {
     public static ExtraBlockInfo findDefinition(String scId, String blockName) {
         if (blockName == null || !blockName.startsWith(BLOCK_PREFIX)) return null;
 
-        for (HashMap<String, Object> map : getDefinitions(scId)) {
-            if (blockName.equals(stringValue(map.get("name")))) {
-                ExtraBlockInfo info = new ExtraBlockInfo();
-                info.setName(blockName);
-                info.setSpec(stringValue(map.get("spec")));
-                info.setCode(stringValue(map.get("code")));
-                info.setColor(0xff7B1FA2);
-                return info;
-            }
-        }
-        return null;
+        HashMap<String, Object> definition =
+                JavaBlockDefinitionResolver.find(getDefinitions(scId), blockName);
+        if (definition == null) return null;
+
+        ExtraBlockInfo info = new ExtraBlockInfo();
+        info.setName(blockName);
+        info.setSpec(stringValue(definition.get("spec")));
+        info.setCode(stringValue(definition.get("code")));
+        info.setColor(0xff7B1FA2);
+        return info;
     }
 
-    private static synchronized ArrayList<HashMap<String, Object>> getDefinitions(String scId) {
-        ArrayList<HashMap<String, Object>> empty = new ArrayList<>();
-        if (scId == null || scId.trim().isEmpty()) return empty;
+    /** Clears cached Java block definitions for one Sketchware project. */
+    public static void invalidateProjectCache(String scId) {
+        JavaBlockDefinitionResolver.invalidate(scId);
+    }
 
-        ArrayList<File> files = collectProjectJavaFiles(scId);
+    /** Clears all cached Java block definitions. */
+    public static void invalidateAllCaches() {
+        JavaBlockDefinitionResolver.invalidateAll();
+    }
+
+    private static ArrayList<HashMap<String, Object>> getDefinitions(final String scId) {
+        if (scId == null || scId.trim().isEmpty()) return new ArrayList<>();
+
+        final ArrayList<File> files = collectProjectJavaFiles(scId);
         long signature = calculateSignature(files);
-        CacheEntry cached = CACHE.get(scId);
-        if (cached != null && cached.signature == signature) {
-            return new ArrayList<>(cached.definitions);
-        }
-
-        ArrayList<HashMap<String, Object>> definitions = new ArrayList<>();
-        Map<String, String> addedNames = new HashMap<>();
-        for (File file : files) {
-            addJavaFileBlocks(file, definitions, addedNames);
-        }
-
-        CACHE.put(scId, new CacheEntry(signature, definitions));
-        return new ArrayList<>(definitions);
+        return JavaBlockDefinitionResolver.resolve(
+                scId,
+                signature,
+                new JavaBlockDefinitionResolver.DefinitionFactory() {
+                    @Override
+                    public ArrayList<HashMap<String, Object>> create() {
+                        ArrayList<HashMap<String, Object>> definitions = new ArrayList<>();
+                        Map<String, String> addedNames = new HashMap<>();
+                        for (File file : files) {
+                            addJavaFileBlocks(file, definitions, addedNames);
+                        }
+                        return definitions;
+                    }
+                });
     }
 
     private static ArrayList<File> collectProjectJavaFiles(String scId) {
