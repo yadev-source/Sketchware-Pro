@@ -23,42 +23,42 @@ public final class JavaTypeRegistry {
                 "void");
 
         register(types, info("String", "s", "", "%s", "", false),
-                "String");
+                "String", "java.lang.String");
         register(types, info("CharSequence", "s", "", "%s", "", false),
-                "CharSequence");
+                "CharSequence", "java.lang.CharSequence");
 
         register(types, info("boolean", "b", "", "%b", "", false),
-                "boolean", "Boolean");
+                "boolean", "Boolean", "java.lang.Boolean");
 
         register(types, info("byte", "d", "", "%d", "(byte)", false),
-                "byte", "Byte");
+                "byte", "Byte", "java.lang.Byte");
         register(types, info("short", "d", "", "%d", "(short)", false),
-                "short", "Short");
+                "short", "Short", "java.lang.Short");
         register(types, info("int", "d", "", "%d", "(int)", false),
-                "int", "Integer");
+                "int", "Integer", "java.lang.Integer");
         register(types, info("long", "d", "", "%d", "(long)", false),
-                "long", "Long");
+                "long", "Long", "java.lang.Long");
         register(types, info("float", "d", "", "%d", "(float)", false),
-                "float", "Float");
+                "float", "Float", "java.lang.Float");
         register(types, info("double", "d", "", "%d", "(double)", false),
-                "double", "Double");
+                "double", "Double", "java.lang.Double");
         register(types, info("Number", "d", "", "%d", "(double)", false),
-                "Number");
+                "Number", "java.lang.Number");
 
         register(types, info("HashMap<String,Object>", "a", "HashMap<String,Object>", "%m.varMap", "", false),
-                "HashMap<String,Object>");
+                "HashMap<String,Object>", "java.util.HashMap<String,Object>");
         register(types, info("Map<String,Object>", "a", "Map<String,Object>", "%m.varMap", "", false),
-                "Map<String,Object>");
+                "Map<String,Object>", "java.util.Map<String,Object>");
 
         register(types, info("List<String>", "l", "List String", "%m.listStr", "", false),
-                "List<String>", "ArrayList<String>");
+                "List<String>", "ArrayList<String>", "java.util.List<String>", "java.util.ArrayList<String>");
         register(types, info("List<Double>", "l", "List Number", "%m.listInt", "", false),
-                "List<Double>", "ArrayList<Double>");
+                "List<Double>", "ArrayList<Double>", "java.util.List<Double>", "java.util.ArrayList<Double>");
         register(types, info("List<HashMap<String,Object>>", "l", "List Map", "%m.listMap", "", false),
-                "List<HashMap<String,Object>>", "ArrayList<HashMap<String,Object>>");
+                "List<HashMap<String,Object>>", "ArrayList<HashMap<String,Object>>", "java.util.List<java.util.HashMap<String,Object>>", "java.util.ArrayList<java.util.HashMap<String,Object>>");
 
         register(types, info("Context", null, "", null, "", true),
-                "Context");
+                "Context", "android.content.Context");
 
         TYPES = Collections.unmodifiableMap(types);
     }
@@ -119,7 +119,7 @@ public final class JavaTypeRegistry {
     }
 
     public static String normalize(String javaType) {
-        return JavaSourceParser.normalizeType(javaType);
+        return javaType == null ? "" : javaType.replaceAll("\\s+", "");
     }
 
     private static JavaTypeInfo unknownReturnType(String normalized) {
