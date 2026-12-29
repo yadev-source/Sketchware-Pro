@@ -71,8 +71,25 @@ public class BlockUtil {
         };
     }
     private static boolean isQualifiedTypeName(String value) {
-        return value != null
-                && value.matches("(?:[A-Za-z_$][\w$]*\.)+[A-Za-z_$][\w$]*");
+        if (value == null || value.isEmpty()) return false;
+
+        int segmentStart = 0;
+        boolean hasPackageSeparator = false;
+        for (int i = 0; i <= value.length(); i++) {
+            if (i != value.length() && value.charAt(i) != '.') continue;
+            if (i == segmentStart
+                    || !Character.isJavaIdentifierStart(value.charAt(segmentStart))) {
+                return false;
+            }
+            for (int j = segmentStart + 1; j < i; j++) {
+                if (!Character.isJavaIdentifierPart(value.charAt(j))) return false;
+            }
+            if (i < value.length()) {
+                hasPackageSeparator = true;
+                segmentStart = i + 1;
+            }
+        }
+        return hasPackageSeparator;
     }
 
 }
