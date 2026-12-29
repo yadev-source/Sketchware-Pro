@@ -17,6 +17,12 @@ public class MqTest {
     }
 
     @Test
+    public void buildsFqnClassInfoForMenuParameter() {
+        Gx info = mq.a("m", "sample.model.Animal.animal");
+        org.junit.Assert.assertTrue(info.b("sample.model.Animal"));
+    }
+
+    @Test
     public void preservesBuiltInMenuTypeMapping() {
         assertEquals("Map", mq.getMenuTypeName("varMap"));
         assertEquals("ListInt", mq.getMenuTypeName("listInt"));
