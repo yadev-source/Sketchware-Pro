@@ -48,6 +48,7 @@ import dev.pranav.filepicker.FilePickerOptions;
 import mod.hey.studios.code.SrcCodeEditor;
 import mod.hey.studios.util.Helper;
 import mod.yadev.SrcMainJava;
+import mod.yadev.javamanager.ui.JavaManagerDiagnosticsDialog;
 import pro.sketchware.R;
 import pro.sketchware.databinding.DialogCreateNewFileLayoutBinding;
 import pro.sketchware.databinding.DialogInputLayoutBinding;
@@ -164,6 +165,9 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
                 .add(Menu.NONE, 1001, Menu.NONE, showSrcMain ? "Default" : "SrcMain")
                 .setIcon(R.drawable.ic_mtrl_folder)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        binding.topAppBar.getMenu()
+                .add(Menu.NONE, 1002, Menu.NONE, "Diagnostics")
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
 
         binding.topAppBar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1001) {
@@ -171,6 +175,9 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
                 item.setTitle(showSrcMain ? "Default" : "SrcMain");
                 current_path = getJavaRoot();
                 refresh();
+                return true;
+            } else if (item.getItemId() == 1002) {
+                JavaManagerDiagnosticsDialog.show(this, sc_id);
                 return true;
             }
             return false;
