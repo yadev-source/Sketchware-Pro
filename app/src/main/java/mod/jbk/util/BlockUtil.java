@@ -82,7 +82,7 @@ public class BlockUtil {
         };
     }
 
-    static String getQualifiedMenuType(String menuType) {
+    public static String getQualifiedMenuType(String menuType) {
         if (isQualifiedTypeName(menuType)) return menuType;
         if (menuType == null) return null;
 
