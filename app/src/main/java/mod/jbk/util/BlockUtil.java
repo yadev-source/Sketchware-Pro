@@ -65,13 +65,13 @@ public class BlockUtil {
                         // "%m.sample.Animal".
                         String simpleName =
                                 projectType.substring(projectType.lastIndexOf('.') + 1);
-                        yield new Rs(context, id, simpleName, "v", projectType, opCode);
+                        yield new Rs(context, id, simpleName, "v", encodeQualifiedMenuType(projectType), opCode);
                     }
 
                     // More Block declarations append the parameter name:
                     // "%m.sample.Animal.animal". Split only the final segment.
                     String variableName = menuType.substring(menuType.lastIndexOf('.') + 1);
-                    yield new Rs(context, id, variableName, "v", projectType, opCode);
+                    yield new Rs(context, id, variableName, "v", encodeQualifiedMenuType(projectType), opCode);
                 }
 
                 String specLast = spec.substring(spec.lastIndexOf(".") + 1);
