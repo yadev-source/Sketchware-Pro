@@ -191,6 +191,13 @@ public final class JavaProjectClassIndex {
                 : Collections.unmodifiableList(new ArrayList<>(entries));
     }
 
+    /** Returns all indexed project classes in stable FQN order. */
+    public List<ClassEntry> getAllClasses() {
+        ArrayList<ClassEntry> entries = new ArrayList<>(byFullName.values());
+        entries.sort((left, right) -> left.fullName.compareTo(right.fullName));
+        return Collections.unmodifiableList(entries);
+    }
+
     public boolean containsFullName(String fullName) {
         return byFullName.containsKey(fullName);
     }
