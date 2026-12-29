@@ -92,7 +92,11 @@ public class DefaultExtraMenuBean {
         JavaTypeResolver projectTypeResolver =
                 JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
         if (projectTypeResolver != null) {
-            for (String declaration : projectDataManager.e(javaName, 6)) {
+            ArrayList<String> customDeclarations = new ArrayList<>();
+            customDeclarations.addAll(projectDataManager.e(javaName, 5));
+            customDeclarations.addAll(projectDataManager.e(javaName, 6));
+
+            for (String declaration : customDeclarations) {
                 for (JavaFieldDeclarationParser.FieldInfo field
                         : JavaFieldDeclarationParser.parse(declaration)) {
                     String resolvedType = projectTypeResolver.resolveType(field.type);
