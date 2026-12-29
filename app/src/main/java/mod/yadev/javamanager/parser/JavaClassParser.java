@@ -37,17 +37,17 @@ public final class JavaClassParser {
                 || fileName == null || !fileName.endsWith(".java")) return null;
 
         String code = JavaSourceParser.maskCommentsAndLiterals(source);
+        String declarationCode = JavaSourceParser.maskAnnotations(code);
         String className = fileName.substring(0, fileName.length() - 5);
         Pattern declaration = Pattern.compile(
-                "\\bpublic\\s+(?:(?:@[\\w.$]+(?:\\s*\\([^)]*\\))?\\s*)*)"
-                + "(?:(?:final|abstract|sealed|non-sealed)\\s+)*class\\s+"
+                "\\bpublic\\s+(?:(?:final|abstract|sealed|non-sealed)\\s+)*class\\s+"
                 + Pattern.quote(className) + "\\b");
 
-        Matcher matcher = declaration.matcher(code);
+        Matcher matcher = declaration.matcher(declarationCode);
         int declarationStart = -1;
         int declarationEnd = -1;
         while (matcher.find()) {
-            if (braceDepthAt(code, matcher.start()) == 0) {
+            if (braceDepthAt(declarationCode, matcher.start()) == 0) {
                 declarationStart = matcher.start();
                 declarationEnd = matcher.end();
                 break;
@@ -55,9 +55,9 @@ public final class JavaClassParser {
         }
         if (declarationStart < 0 || isAndroidComponent(code)) return null;
 
-        int openBrace = code.indexOf('{', declarationEnd);
+        int openBrace = declarationCode.indexOf('{', declarationEnd);
         if (openBrace < 0) return null;
-        int closeBrace = findMatchingBrace(code, openBrace);
+        int closeBrace = findMatchingBrace(declarationCode, openBrace);
         if (closeBrace < 0) return null;
 
         String packageName = JavaSourceParser.getPackageName(source);
@@ -65,8 +65,8 @@ public final class JavaClassParser {
                 ? className : packageName + "." + className;
 
         return new ClassInfo(packageName, className, fullName,
-                hasAccessibleNoArgConstructor(code, className),
-                hasAccessibleContextConstructor(code, className),
+                hasAccessibleNoArgConstructor(declarationCode, className),
+                hasAccessibleContextConstructor(declarationCode, className),
                 openBrace + 1, closeBrace);
     }
 
