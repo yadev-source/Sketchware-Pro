@@ -356,6 +356,8 @@ public final class JavaManagerBlocks {
             for (JavaParameterParser.ParameterInfo parameter : parsedParameters) {
                 if (projectIndex.containsProjectTypeReference(parameter.type)
                         && JavaTypeRegistry.forParameterType(parameter.type) == null
+                        && JavaTypeRegistry.forProjectParameterType(
+                                parameter.type, projectIndex) == null
                         && !JavaTypeRegistry.isContextType(parameter.type)) {
                     diagnostics.add(new JavaMethodDiagnostic(
                             JavaMethodDiagnostic.Severity.WARNING,
@@ -363,9 +365,10 @@ public final class JavaManagerBlocks {
                             file.getAbsolutePath(),
                             className,
                             parsedMethod.methodName,
-                            "Parameter '" + parameter.name + "' resolves to project type '"
-                                    + parameter.type + "', but Java Manager has no typed "
-                                    + "Logic Editor socket mapping for this custom class yet."));
+                            "Parameter '" + parameter.name + "' references project type '"
+                                    + parameter.type + "', but only scalar project object "
+                                    + "types are supported as sockets. Generic and array "
+                                    + "project-object parameters remain unsupported."));
                     unsupportedProjectParameter = true;
                     break;
                 }
@@ -419,7 +422,8 @@ public final class JavaManagerBlocks {
                     canCreateContextInstance,
                     blockName,
                     signature,
-                    legacySignature);
+                    legacySignature,
+                    projectIndex);
             if (definition != null) {
                 addedNames.put(blockName, canonicalSignature);
                 blocks.add(definition);
