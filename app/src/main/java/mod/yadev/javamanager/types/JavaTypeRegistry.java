@@ -114,8 +114,12 @@ public final class JavaTypeRegistry {
     }
 
     /**
-     * Resolves a scalar project class as a native Sketchware custom-object socket.
-     * The "%v.<fully-qualified-class>" spec is parsed by BlockBean into a custom Gx type.
+     * Resolves a scalar project class as a native Sketchware menu socket carrying
+     * the project's fully-qualified Java type.
+     *
+     * The bundled Rs implementation only creates interactive Ss sockets for
+     * the built-in %b, %d, %m and %s prefixes. Using %m therefore keeps the
+     * input interactive while Gx retains the FQN as the parameter type.
      */
     public static JavaTypeInfo forProjectParameterType(
             String javaType, JavaProjectClassIndex projectIndex) {
@@ -126,7 +130,7 @@ public final class JavaTypeRegistry {
                 || !projectIndex.containsFullName(normalized)) {
             return null;
         }
-        return info(normalized, "v", normalized, "%v." + normalized, "", false);
+        return info(normalized, "v", normalized, "%m." + normalized, "", false);
     }
 
     /** True when the parameter is supplied automatically by the generated Activity. */
