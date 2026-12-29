@@ -2,6 +2,7 @@ package mod.yadev.javamanager.generator;
 
 import mod.yadev.javamanager.model.JavaMethodInfo;
 import mod.yadev.javamanager.model.JavaMethodSignature;
+import mod.yadev.javamanager.diagnostics.JavaMethodValidator;
 import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.resolver.JavaProjectClassIndex;
 
@@ -92,4 +93,22 @@ public class JavaBlockGeneratorTest {
         assertEquals("%1$s.bind(getApplicationContext(), %2$s);",
                 definition.get("code"));
     }
+    @Test
+    public void validatorDoesNotRequireConstructorForInstanceMethod() {
+        JavaMethodInfo method = new JavaMethodInfo(
+                "public", "void", "run", Collections.emptyList());
+
+        assertEquals(null, JavaMethodValidator.validate(
+                "Animal.java", "Animal", method, false, false));
+    }
+
+    @Test
+    public void validatorAllowsAbstractMethodForRuntimeReceiverDispatch() {
+        JavaMethodInfo method = new JavaMethodInfo(
+                "public abstract", "void", "move", Collections.emptyList());
+
+        assertEquals(null, JavaMethodValidator.validate(
+                "Animal.java", "Animal", method, false, false));
+    }
+
 }
