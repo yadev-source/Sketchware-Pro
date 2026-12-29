@@ -134,14 +134,15 @@ public final class JavaProjectClassIndex {
         }
     }
 
-    /** Finds a public top-level class or interface matching the source filename. */
+    /** Finds a top-level class or interface matching the source filename. */
     private static TypeDeclaration findTypeDeclaration(String source, String fileName) {
         if (source == null || fileName == null || !fileName.endsWith(".java")) return null;
         String simpleName = fileName.substring(0, fileName.length() - 5);
         String code = JavaSourceParser.maskAnnotations(
                 JavaSourceParser.maskCommentsAndLiterals(source));
         Pattern pattern = Pattern.compile(
-                "\\bpublic\\s+(?:(?:abstract|final|sealed|non-sealed)\\s+)*"
+                "\\b(?:(?:public|protected|private)\\s+)?"
+                + "(?:(?:abstract|final|sealed|non-sealed|static)\\s+)*"
                 + "(class|interface)\\s+" + Pattern.quote(simpleName) + "\\b");
         Matcher matcher = pattern.matcher(code);
         while (matcher.find()) {
