@@ -61,9 +61,10 @@ public final class JavaProjectClassIndex {
     }
 
     public void addParsedSource(String source, String fileName, String sourcePath) {
-        JavaClassParser.ClassInfo info = JavaClassParser.parse(source, fileName);
-        if (info != null) {
-            addClass(info.packageName, info.className, info.fullClassName, sourcePath);
+        TypeDeclaration declaration = findTypeDeclaration(source, fileName);
+        if (declaration != null) {
+            addClass(declaration.packageName, declaration.simpleName,
+                    declaration.fullName, sourcePath);
         }
     }
 
@@ -72,38 +73,94 @@ public final class JavaProjectClassIndex {
      * source classes have been registered.
      */
     public void addDeclaredRelationships(String source, String fileName) {
-        JavaClassParser.ClassInfo info = JavaClassParser.parse(source, fileName);
+        TypeDeclaration info = findTypeDeclaration(source, fileName);
         if (info == null) return;
 
         String code = JavaSourceParser.maskAnnotations(
                 JavaSourceParser.maskCommentsAndLiterals(source));
-        Pattern declaration = Pattern.compile("\\bclass\\s+"
-                + Pattern.quote(info.className) + "\\b([^\\{]*)\\{");
+        Pattern declaration = Pattern.compile("\\b" + info.kind + "\\s+"
+                + Pattern.quote(info.simpleName) + "\\b([^\\{]*)\\{");
         Matcher headerMatcher = declaration.matcher(code);
         if (!headerMatcher.find()) return;
         String header = headerMatcher.group(1);
         JavaTypeResolver resolver = JavaTypeResolver.fromSource(
-                source, info.packageName, info.className, this);
+                source, info.packageName, info.simpleName, this);
 
-        Matcher parent = Pattern.compile(
-                "\\bextends\\s+([\\w.$]+(?:\\s*<[^{};]+>)?)").matcher(header);
-        if (parent.find()) {
-            String resolved = resolver.resolveType(parent.group(1));
-            if (resolved != null) addSupertype(info.fullClassName, resolved);
-        }
+        if ("class".equals(info.kind)) {
+            Matcher parent = Pattern.compile(
+                    "\\bextends\\s+([\\w.$]+(?:\\s*<[^{};]+>)?)").matcher(header);
+            if (parent.find()) {
+                String resolved = resolver.resolveType(parent.group(1));
+                if (resolved != null) addSupertype(info.fullName, resolved);
+            }
 
-        Matcher interfaces = Pattern.compile("\\bimplements\\s+([\\s\\S]+)$").matcher(header);
-        if (interfaces.find()) {
-            String interfaceList = interfaces.group(1);
-            int permitsIndex = interfaceList.indexOf(" permits ");
-            if (permitsIndex >= 0) {
-                interfaceList = interfaceList.substring(0, permitsIndex);
+            Matcher interfaces = Pattern.compile(
+                    "\\bimplements\\s+([\\s\\S]+)$").matcher(header);
+            if (interfaces.find()) {
+                addResolvedSupertypes(info.fullName, interfaces.group(1), resolver);
             }
-            for (String item : JavaParameterParser.split(interfaceList)) {
-                String resolved = resolver.resolveType(item.trim());
-                if (resolved != null) addSupertype(info.fullClassName, resolved);
+        } else {
+            Matcher parents = Pattern.compile("\\bextends\\s+([\\s\\S]+)$")
+                    .matcher(header);
+            if (parents.find()) {
+                addResolvedSupertypes(info.fullName, parents.group(1), resolver);
             }
         }
+    }
+
+    private void addResolvedSupertypes(
+            String childType, String declarations, JavaTypeResolver resolver) {
+        String values = declarations;
+        int permitsIndex = values.indexOf(" permits ");
+        if (permitsIndex >= 0) values = values.substring(0, permitsIndex);
+        for (String item : JavaParameterParser.split(values)) {
+            String resolved = resolver.resolveType(item.trim());
+            if (resolved != null) addSupertype(childType, resolved);
+        }
+    }
+
+    private static final class TypeDeclaration {
+        final String kind;
+        final String packageName;
+        final String simpleName;
+        final String fullName;
+
+        TypeDeclaration(String kind, String packageName, String simpleName) {
+            this.kind = kind;
+            this.packageName = packageName == null ? "" : packageName;
+            this.simpleName = simpleName;
+            this.fullName = this.packageName.isEmpty()
+                    ? simpleName : this.packageName + "." + simpleName;
+        }
+    }
+
+    /** Finds a public top-level class or interface matching the source filename. */
+    private static TypeDeclaration findTypeDeclaration(String source, String fileName) {
+        if (source == null || fileName == null || !fileName.endsWith(".java")) return null;
+        String simpleName = fileName.substring(0, fileName.length() - 5);
+        String code = JavaSourceParser.maskAnnotations(
+                JavaSourceParser.maskCommentsAndLiterals(source));
+        Pattern pattern = Pattern.compile(
+                "\\bpublic\\s+(?:(?:abstract|final|sealed|non-sealed)\\s+)*"
+                + "(class|interface)\\s+" + Pattern.quote(simpleName) + "\\b");
+        Matcher matcher = pattern.matcher(code);
+        while (matcher.find()) {
+            if (topLevelAt(code, matcher.start())) {
+                return new TypeDeclaration(matcher.group(1),
+                        JavaSourceParser.getPackageName(source), simpleName);
+            }
+        }
+        return null;
+    }
+
+    private static boolean topLevelAt(String source, int position) {
+        int depth = 0;
+        for (int i = 0; i < position; i++) {
+            char c = source.charAt(i);
+            if (c == '{') depth++;
+            else if (c == '}' && depth > 0) depth--;
+        }
+        return depth == 0;
     }
 
     /** Returns the class in the exact package, or null if it is not indexed. */
