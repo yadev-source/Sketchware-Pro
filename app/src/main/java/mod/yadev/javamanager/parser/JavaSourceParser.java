@@ -26,6 +26,49 @@ public final class JavaSourceParser {
                 .replace("android.widget.", "");
     }
 
+    /**
+     * Masks annotation names and argument expressions while preserving offsets.
+     * Intended for declaration matching where annotations are metadata, not
+     * part of the class or method signature.
+     */
+    public static String maskAnnotations(String source) {
+        if (source == null || source.isEmpty()) return source == null ? "" : source;
+        StringBuilder out = new StringBuilder(source);
+        for (int i = 0; i < source.length(); i++) {
+            if (source.charAt(i) != '@') continue;
+            int end = i + 1;
+            if (end >= source.length()
+                    || !Character.isJavaIdentifierStart(source.charAt(end))) continue;
+
+            end++;
+            while (end < source.length()) {
+                char c = source.charAt(end);
+                if (Character.isJavaIdentifierPart(c) || c == '.') end++;
+                else break;
+            }
+            while (end < source.length() && Character.isWhitespace(source.charAt(end))) end++;
+
+            if (end < source.length() && source.charAt(end) == '(') {
+                int depth = 0;
+                for (int j = end; j < source.length(); j++) {
+                    char c = source.charAt(j);
+                    if (c == '(') depth++;
+                    else if (c == ')' && --depth == 0) {
+                        end = j + 1;
+                        break;
+                    }
+                }
+            }
+
+            for (int j = i; j < end; j++) {
+                char c = source.charAt(j);
+                if (c != '\\n' && c != '\\r') out.setCharAt(j, ' ');
+            }
+            i = end - 1;
+        }
+        return out.toString();
+    }
+
     /** Masks comments and literals while preserving offsets and line breaks. */
     public static String maskCommentsAndLiterals(String source) {
         if (source == null || source.isEmpty()) return source == null ? "" : source;
