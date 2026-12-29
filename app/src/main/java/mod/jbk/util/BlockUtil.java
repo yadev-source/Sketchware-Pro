@@ -47,11 +47,15 @@ public class BlockUtil {
      */
     @Nullable
     public static Rs getVariableBlock(Context context, int id, String spec, String opCode) {
+        if (spec == null || spec.length() < 3 || spec.charAt(0) != '%') {
+            return null;
+        }
         var type = spec.charAt(1);
         return switch (type) {
             case 'b', 'd', 's' ->
                     new Rs(context, id, spec.substring(3), Character.toString(type), opCode);
             case 'm' -> {
+                if (spec.charAt(2) != '.' || spec.length() == 3) yield null;
                 String menuType = spec.substring(3);
 
                 // Project-class sockets use "%m.<fully.qualified.Type>".
@@ -70,6 +74,7 @@ public class BlockUtil {
             default -> null;
         };
     }
+
     static boolean isQualifiedTypeName(String value) {
         if (value == null || value.isEmpty()) return false;
 
