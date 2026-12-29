@@ -24,12 +24,15 @@ public final class JavaTypeResolver {
             "Long", "Float", "Double", "Number", "Object"
     };
     private final String packageName;
+    private final JavaProjectClassIndex projectIndex;
     private final Map<String, String> explicitImports = new HashMap<>();
     private final List<String> wildcardImports = new ArrayList<>();
     private final Map<String, String> typeVariableBounds = new HashMap<>();
 
-    private JavaTypeResolver(String source, String packageName, String className) {
+    private JavaTypeResolver(String source, String packageName, String className,
+            JavaProjectClassIndex projectIndex) {
         this.packageName = packageName == null ? "" : packageName;
+        this.projectIndex = projectIndex;
         String code = JavaSourceParser.maskCommentsAndLiterals(source);
         Matcher imports = IMPORT.matcher(code);
         while (imports.find()) {
@@ -45,7 +48,13 @@ public final class JavaTypeResolver {
 
     public static JavaTypeResolver fromSource(
             String source, String packageName, String className) {
-        return new JavaTypeResolver(source, packageName, className);
+        return new JavaTypeResolver(source, packageName, className, null);
+    }
+
+    public static JavaTypeResolver fromSource(
+            String source, String packageName, String className,
+            JavaProjectClassIndex projectIndex) {
+        return new JavaTypeResolver(source, packageName, className, projectIndex);
     }
 
     /**
@@ -101,6 +110,12 @@ public final class JavaTypeResolver {
         String imported = explicitImports.get(name);
         if (imported != null) return canonicalKnownQualified(imported);
 
+        if (projectIndex != null) {
+            JavaProjectClassIndex.ClassEntry samePackage =
+                    projectIndex.findInPackage(packageName, name);
+            if (samePackage != null) return samePackage.fullName;
+        }
+
         ArrayList<String> candidates = new ArrayList<>();
         if (isIn(name, JAVA_LANG)) candidates.add("java.lang." + name);
         if ("Context".equals(name)) candidates.add("android.content.Context");
@@ -109,12 +124,25 @@ public final class JavaTypeResolver {
             if (isKnownQualified(candidate) && !candidates.contains(candidate)) {
                 candidates.add(candidate);
             }
+            if (projectIndex != null) {
+                JavaProjectClassIndex.ClassEntry projectClass =
+                        projectIndex.findInPackage(wildcard, name);
+                if (projectClass != null && !candidates.contains(projectClass.fullName)) {
+                    candidates.add(projectClass.fullName);
+                }
+            }
         }
         if (candidates.size() > 1) return null;
         if (candidates.size() == 1) return canonicalKnownQualified(candidates.get(0));
 
-        // A same-package type is kept fully qualified so two classes with the
-        // same simple name in different packages cannot share a signature.
+        if (projectIndex != null) {
+            List<JavaProjectClassIndex.ClassEntry> matches =
+                    projectIndex.findAllBySimpleName(name);
+            if (matches.size() == 1) return matches.get(0).fullName;
+            if (matches.size() > 1) return null;
+        }
+
+        // Keep unresolved same-package names qualified for stable identity.
         return packageName.isEmpty() ? name : packageName + "." + name;
     }
 
