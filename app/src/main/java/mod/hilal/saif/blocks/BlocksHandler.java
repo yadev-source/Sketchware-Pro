@@ -2840,7 +2840,7 @@ public class BlocksHandler {
     }
 
 public static void primaryBlocksE(LogicEditorActivity logicEditorActivity) {
-        JavaManagerBlocks.primaryBlocksE(logicEditorActivity, getTitleBgColor(logicEditorActivity));
+        JavaManagerBlocks.populateJavaManagerPalette(logicEditorActivity, getTitleBgColor(logicEditorActivity));
     }
 
     private static @ColorInt int getTitleBgColor(LogicEditorActivity logicEditorActivity) {
