@@ -123,6 +123,43 @@ public final class JavaManagerBlocks {
     }
 
     /**
+     * Creates a resolver for the currently edited Java file, backed by an index
+     * of all project Java classes. Used by custom-object variable dropdowns.
+     */
+    public static JavaTypeResolver createProjectTypeResolver(
+            String scId, String javaName) {
+        if (scId == null || scId.trim().isEmpty()
+                || javaName == null || javaName.trim().isEmpty()) {
+            return null;
+        }
+
+        ArrayList<File> files = collectProjectJavaFiles(scId);
+        JavaProjectClassIndex index = buildProjectClassIndex(files);
+
+        File sourceFile = new File(new FilePathUtil().getPathJava(scId), javaName);
+        String source = sourceFile.isFile()
+                ? FileUtil.readFileIfExist(sourceFile.getAbsolutePath()) : "";
+
+        if (source.trim().isEmpty()) {
+            for (File file : files) {
+                if (javaName.equals(file.getName())) {
+                    sourceFile = file;
+                    source = FileUtil.readFileIfExist(file.getAbsolutePath());
+                    if (!source.trim().isEmpty()) break;
+                }
+            }
+        }
+        if (source.trim().isEmpty()) return null;
+
+        JavaClassParser.ClassInfo classInfo =
+                JavaClassParser.parse(source, sourceFile.getName());
+        if (classInfo == null) return null;
+
+        return JavaTypeResolver.fromSource(
+                source, classInfo.packageName, classInfo.className, index);
+    }
+
+    /**
      * Returns the project's resolved class dependency graph.
      * Keys and values are fully-qualified project class names.
      */
