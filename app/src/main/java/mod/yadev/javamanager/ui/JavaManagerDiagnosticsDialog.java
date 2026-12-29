@@ -14,6 +14,8 @@ import java.util.ArrayList;
 
 import mod.yadev.JavaManagerBlocks;
 import mod.yadev.javamanager.diagnostics.JavaMethodDiagnostic;
+import pro.sketchware.R;
+import pro.sketchware.utility.ThemeUtils;
 
 /**
  * Diagnostic panel for Java Manager block generation.
@@ -28,6 +30,8 @@ public final class JavaManagerDiagnosticsDialog {
     public static void show(Activity activity, String projectId) {
         if (activity == null || activity.isFinishing()) return;
 
+        int primaryTextColor = ThemeUtils.getColor(activity, R.attr.colorOnSurface);
+        int secondaryTextColor = primaryTextColor;
         int generatedCount = JavaManagerBlocks.getGeneratedBlockCount(projectId);
         ArrayList<JavaMethodDiagnostic> diagnostics =
                 JavaManagerBlocks.getDiagnostics(projectId);
@@ -53,7 +57,7 @@ public final class JavaManagerDiagnosticsDialog {
                         + "\nDiagnostics: " + diagnostics.size()
                         + "  •  Errors: " + errors
                         + "  •  Warnings: " + warnings,
-                15, Color.BLACK);
+                15, primaryTextColor);
         summary.setPadding(0, dp(activity, 8), 0, dp(activity, 14));
         content.addView(summary, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -71,7 +75,8 @@ public final class JavaManagerDiagnosticsDialog {
             entries.addView(empty);
         } else {
             for (JavaMethodDiagnostic diagnostic : diagnostics) {
-                entries.addView(createDiagnosticView(activity, diagnostic));
+                entries.addView(createDiagnosticView(activity, diagnostic,
+                    primaryTextColor, secondaryTextColor));
             }
         }
 
@@ -91,7 +96,10 @@ public final class JavaManagerDiagnosticsDialog {
     }
 
     private static LinearLayout createDiagnosticView(
-            Activity activity, JavaMethodDiagnostic diagnostic) {
+            Activity activity,
+            JavaMethodDiagnostic diagnostic,
+            int primaryTextColor,
+            int secondaryTextColor) {
         LinearLayout item = new LinearLayout(activity);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setPadding(0, dp(activity, 10), 0, dp(activity, 12));
@@ -119,15 +127,15 @@ public final class JavaManagerDiagnosticsDialog {
         item.addView(text(activity,
                 diagnostic.getSeverity() + "  •  " + diagnostic.getCode(),
                 13, severityColor));
-        item.addView(text(activity, target, 15, Color.BLACK));
+        item.addView(text(activity, target, 15, primaryTextColor));
 
         if (!diagnostic.getSourceFile().isEmpty()) {
             item.addView(text(activity,
                     new File(diagnostic.getSourceFile()).getPath(),
-                    12, Color.DKGRAY));
+                    12, secondaryTextColor));
         }
 
-        item.addView(text(activity, diagnostic.getMessage(), 13, Color.DKGRAY));
+        item.addView(text(activity, diagnostic.getMessage(), 13, secondaryTextColor));
 
         ViewGroup.LayoutParams dividerParams = new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1));
