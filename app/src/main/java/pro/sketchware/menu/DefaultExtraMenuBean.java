@@ -92,6 +92,9 @@ public class DefaultExtraMenuBean {
         // and the project's class index before offering them in an FQN menu socket.
         String projectMenuType = BlockUtil.getQualifiedMenuType(menuName);
         if (projectMenuType != null) {
+            String simpleProjectType = projectMenuType.substring(
+                    projectMenuType.lastIndexOf('.') + 1);
+            title = "Select a " + simpleProjectType + " Variable";
             JavaTypeResolver projectTypeResolver =
                     JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
             if (projectTypeResolver != null) {
