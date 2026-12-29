@@ -110,12 +110,14 @@ public final class JavaMethodParser {
         int paren = 0;
         int angle = 0;
         int bracket = 0;
+        boolean initializer = false;
         for (int i = from; i < limit; i++) {
             char c = source.charAt(i);
             if (c == '(') paren++;
             else if (c == ')' && paren > 0) paren--;
-            else if (c == '<' && paren == 0) angle++;
-            else if (c == '>' && paren == 0 && angle > 0) angle--;
+            else if (c == '=' && paren == 0) initializer = true;
+            else if (c == '<' && paren == 0 && !initializer) angle++;
+            else if (c == '>' && paren == 0 && !initializer && angle > 0) angle--;
             else if (c == '[') bracket++;
             else if (c == ']' && bracket > 0) bracket--;
             else if ((c == '{' || c == ';') && paren == 0
