@@ -87,33 +87,37 @@ public class DefaultExtraMenuBean {
             }
         }
 
-        // Custom project classes are stored as raw Java field declarations (ID 6).
-        // Resolve their declared type against the current file's imports/package
-        // and the project's class index before offering them in an FQN menu socket.
+        // Resolve both simple native menu names (Animal) and encoded FQNs
+        // (used only when project classes share a simple name).
+        JavaTypeResolver projectTypeResolver =
+                JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
         String projectMenuType = BlockUtil.getQualifiedMenuType(menuName);
-        if (projectMenuType != null) {
+        if (projectMenuType == null && projectTypeResolver != null) {
+            String resolvedMenuType = projectTypeResolver.resolveType(menuName);
+            if (resolvedMenuType != null
+                    && projectTypeResolver.isProjectType(resolvedMenuType)) {
+                projectMenuType = resolvedMenuType;
+            }
+        }
+        if (projectMenuType != null && projectTypeResolver != null) {
             String simpleProjectType = projectMenuType.substring(
                     projectMenuType.lastIndexOf('.') + 1);
             title = "Select a " + simpleProjectType + " Variable";
-            JavaTypeResolver projectTypeResolver =
-                    JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
-            if (projectTypeResolver != null) {
-                ArrayList<String> customDeclarations = new ArrayList<>();
-                customDeclarations.addAll(projectDataManager.e(javaName, 5));
-                customDeclarations.addAll(projectDataManager.e(javaName, 6));
 
-                for (String declaration : customDeclarations) {
-                    for (JavaFieldDeclarationParser.FieldInfo field
-                            : JavaFieldDeclarationParser.parse(declaration)) {
-                        String resolvedType = projectTypeResolver.resolveType(field.type);
-                        if (resolvedType != null
-                                && projectTypeResolver.isProjectType(resolvedType)
-                                && projectTypeResolver.isAssignableTo(
-                                        resolvedType, projectMenuType)
-                                && !menus.contains(field.name)) {
-                            title = "Select a " + simpleProjectType + " Variable";
-                            menus.add(field.name);
-                        }
+            ArrayList<String> customDeclarations = new ArrayList<>();
+            customDeclarations.addAll(projectDataManager.e(javaName, 5));
+            customDeclarations.addAll(projectDataManager.e(javaName, 6));
+
+            for (String declaration : customDeclarations) {
+                for (JavaFieldDeclarationParser.FieldInfo field
+                        : JavaFieldDeclarationParser.parse(declaration)) {
+                    String resolvedType = projectTypeResolver.resolveType(field.type);
+                    if (resolvedType != null
+                            && projectTypeResolver.isProjectType(resolvedType)
+                            && projectTypeResolver.isAssignableTo(
+                                    resolvedType, projectMenuType)
+                            && !menus.contains(field.name)) {
+                        menus.add(field.name);
                     }
                 }
             }
