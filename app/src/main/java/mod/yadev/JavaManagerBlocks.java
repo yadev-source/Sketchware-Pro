@@ -110,6 +110,10 @@ public final class JavaManagerBlocks {
             }
             return;
         }
+        // Temporary visibility probe: this header confirms that the List palette
+        // reached the Java Manager custom-list registration path.
+        editor.a("Custom Blocks", titleBgColor);
+
         JavaTypeResolver resolver = createProjectTypeResolver(
                 scId, editor.M.getJavaName());
         if (resolver == null) return;
