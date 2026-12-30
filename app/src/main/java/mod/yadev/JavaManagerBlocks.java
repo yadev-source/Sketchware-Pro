@@ -6,6 +6,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -100,14 +101,19 @@ public final class JavaManagerBlocks {
     public static void populateGenericListBlocks(
             LogicEditorActivity editor, int titleBgColor,
             ArrayList<String> customListDeclarations) {
-        if (editor == null || customListDeclarations == null
-                || customListDeclarations.isEmpty()) return;
+        if (editor == null) return;
         String scId = editor.scId;
+        Map<String, HashMap<String, Object>> registered = new HashMap<>();
+        if (customListDeclarations == null || customListDeclarations.isEmpty()) {
+            synchronized (GENERIC_LIST_BLOCKS) {
+                GENERIC_LIST_BLOCKS.put(scId, registered);
+            }
+            return;
+        }
         JavaTypeResolver resolver = createProjectTypeResolver(
                 scId, editor.M.getJavaName());
         if (resolver == null) return;
         JavaProjectClassIndex index = buildProjectClassIndex(collectProjectJavaFiles(scId));
-        Map<String, HashMap<String, Object>> registered = new HashMap<>();
 
         for (String declaration : customListDeclarations) {
             ArrayList<JavaFieldDeclarationParser.FieldInfo> fields =
