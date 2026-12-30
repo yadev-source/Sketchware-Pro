@@ -136,13 +136,22 @@ public final class JavaManagerBlocks {
         ArrayList<File> files = collectProjectJavaFiles(scId);
         JavaProjectClassIndex index = buildProjectClassIndex(files);
 
-        File sourceFile = new File(new FilePathUtil().getPathJava(scId), javaName);
+        String requestedJavaName = javaName.trim();
+        String requestedFileName = requestedJavaName.endsWith(".java")
+                ? requestedJavaName : requestedJavaName + ".java";
+        File sourceFile = new File(
+                new FilePathUtil().getPathJava(scId), requestedFileName);
         String source = sourceFile.isFile()
                 ? FileUtil.readFileIfExist(sourceFile.getAbsolutePath()) : "";
 
         if (source.trim().isEmpty()) {
             for (File file : files) {
-                if (javaName.equals(file.getName())) {
+                String candidateName = file.getName();
+                String candidateBaseName = candidateName.endsWith(".java")
+                        ? candidateName.substring(0, candidateName.length() - 5)
+                        : candidateName;
+                if (requestedFileName.equals(candidateName)
+                        || requestedJavaName.equals(candidateBaseName)) {
                     sourceFile = file;
                     source = FileUtil.readFileIfExist(file.getAbsolutePath());
                     if (!source.trim().isEmpty()) break;
