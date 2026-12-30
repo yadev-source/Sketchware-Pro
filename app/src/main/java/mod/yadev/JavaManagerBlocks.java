@@ -173,6 +173,31 @@ public final class JavaManagerBlocks {
     }
 
     /**
+     * Reads the currently edited Java source, including fields declared directly
+     * in the file rather than through Sketchware's custom-variable metadata.
+     */
+    public static String readProjectJavaSource(String scId, String javaName) {
+        if (scId == null || scId.trim().isEmpty()
+                || javaName == null || javaName.trim().isEmpty()) return "";
+
+        String requested = javaName.trim();
+        String requestedFile = requested.endsWith(".java") ? requested : requested + ".java";
+        File direct = new File(new FilePathUtil().getPathJava(scId), requestedFile);
+        if (direct.isFile()) {
+            String source = FileUtil.readFileIfExist(direct.getAbsolutePath());
+            if (source != null && !source.trim().isEmpty()) return source;
+        }
+
+        for (File file : collectProjectJavaFiles(scId)) {
+            if (requestedFile.equals(file.getName())) {
+                String source = FileUtil.readFileIfExist(file.getAbsolutePath());
+                if (source != null && !source.trim().isEmpty()) return source;
+            }
+        }
+        return "";
+    }
+
+    /**
      * Returns the project's resolved class dependency graph.
      * Keys and values are fully-qualified project class names.
      */
