@@ -30,13 +30,13 @@ public final class JavaConstructorParser {
         String code = JavaSourceParser.maskAnnotations(
                 JavaSourceParser.maskCommentsAndLiterals(body));
         Pattern pattern = Pattern.compile(
-                "(?m)(^|[;{}]\\s*)(public|protected)\\s+"
+                "(?m)\\b(public|protected)\\s+"
                 + Pattern.quote(className)
                 + "\\s*\\(([^)]*)\\)\\s*(?:throws\\s+[\\w.$,\\s]+)?\\{");
         Matcher matcher = pattern.matcher(code);
         ArrayList<ConstructorInfo> result = new ArrayList<>();
         while (matcher.find()) {
-            result.add(new ConstructorInfo(matcher.group(2), matcher.group(3)));
+            result.add(new ConstructorInfo(matcher.group(1), matcher.group(2)));
         }
         return Collections.unmodifiableList(result);
     }
