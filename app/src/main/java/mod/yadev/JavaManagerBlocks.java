@@ -564,6 +564,18 @@ public final class JavaManagerBlocks {
                 addedNames.put(blockName, canonical);
                 blocks.add(definition);
             }
+
+            // Expression variant: returns the constructed object and can be
+            // nested inside another block's custom-object input socket.
+            String expressionName = blockName + "_expression";
+            HashMap<String, Object> expression =
+                    JavaConstructorBlockGenerator.generateExpression(
+                            classInfo.className, classInfo.fullClassName,
+                            parameters, expressionName, projectIndex);
+            if (expression != null && !addedNames.containsKey(expressionName)) {
+                addedNames.put(expressionName, canonical + "#expression");
+                blocks.add(expression);
+            }
         }
     }
 
