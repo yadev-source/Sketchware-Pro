@@ -14,8 +14,10 @@ import mod.hey.studios.editor.manage.block.ExtraBlockInfo;
 import pro.sketchware.utility.FilePathUtil;
 import pro.sketchware.utility.FileUtil;
 import mod.yadev.javamanager.parser.JavaClassParser;
+import mod.yadev.javamanager.parser.JavaFieldDeclarationParser;
 import mod.yadev.javamanager.parser.JavaConstructorParser;
 import mod.yadev.javamanager.generator.JavaConstructorBlockGenerator;
+import mod.yadev.javamanager.generator.JavaGenericListBlockGenerator;
 import mod.yadev.javamanager.parser.JavaMethodParser;
 import mod.yadev.javamanager.model.JavaMethodInfo;
 import mod.yadev.javamanager.model.JavaMethodSignature;
@@ -88,6 +90,23 @@ public final class JavaManagerBlocks {
                 logicEditorActivity.a(type, name);
             } else {
                 logicEditorActivity.a("", type, typeName, name);
+            }
+        }
+    }
+
+    /** Adds generic-list operation blocks to the native List palette. */
+    public static void populateGenericListBlocks(
+            LogicEditorActivity editor, int titleBgColor) {
+        if (editor == null) return;
+        String scId = editor.getIntent().getStringExtra("sc_id");
+        if (scId == null || scId.isEmpty()) scId = getCurrentProjectId();
+        for (HashMap<String, Object> definition : getDefinitions(scId)) {
+            if (!Boolean.TRUE.equals(definition.get("javaGenericList"))) continue;
+            String type = stringValue(definition.get("type"));
+            String typeName = stringValue(definition.get("typeName"));
+            String name = stringValue(definition.get("name"));
+            if (!name.isEmpty()) {
+                editor.a("", type, typeName, name);
             }
         }
     }
@@ -362,6 +381,8 @@ public final class JavaManagerBlocks {
         JavaTypeResolver typeResolver = JavaTypeResolver.fromSource(
                 source, classInfo.packageName, className, projectIndex);
         boolean canCreateDefaultInstance = classInfo.canCreateDefaultInstance;
+        addJavaGenericListBlocks(source, typeResolver, blocks, addedNames, projectIndex);
+
         addJavaConstructorBlocks(source, classInfo, blocks, addedNames, projectIndex);
         boolean canCreateContextInstance = classInfo.canCreateContextInstance;
 
@@ -514,6 +535,48 @@ public final class JavaManagerBlocks {
                         method.getMethodName(),
                         "The method passed validation but its block definition could not be generated."));
             }
+        }
+    }
+
+    /** Generates operations for project fields declared as ArrayList<T> or List<T>. */
+    private static void addJavaGenericListBlocks(
+            String source, JavaTypeResolver resolver,
+            ArrayList<HashMap<String, Object>> blocks,
+            Map<String, String> addedNames, JavaProjectClassIndex projectIndex) {
+        for (JavaFieldDeclarationParser.FieldInfo field
+                : JavaFieldDeclarationParser.parseSourceFields(source)) {
+            String rawType = JavaTypeRegistry.normalize(field.type);
+            int open = rawType.indexOf('<');
+            int close = rawType.lastIndexOf('>');
+            if (open < 0 || close <= open || close != rawType.length() - 1) continue;
+            String rawCollection = rawType.substring(0, open);
+            if (!rawCollection.equals("ArrayList") && !rawCollection.equals("List")
+                    && !rawCollection.equals("java.util.ArrayList")
+                    && !rawCollection.equals("java.util.List")) continue;
+            String rawElement = rawType.substring(open + 1, close);
+            if (rawElement.contains("<") || rawElement.contains(">")) continue;
+
+            String resolvedElement = resolver.resolveType(rawElement);
+            if (resolvedElement == null) continue;
+            String resolvedCollection = rawCollection.startsWith("java.util.")
+                    ? rawCollection : (rawCollection.equals("List")
+                        ? "java.util.List" : "java.util.ArrayList");
+            String resolvedListType = resolvedCollection + "<" + resolvedElement + ">";
+            String canonical = field.name + ":" + resolvedListType;
+            String blockKey = "list:" + canonical;
+            if (addedNames.containsKey(blockKey)) continue;
+
+            ArrayList<HashMap<String, Object>> generated = new ArrayList<>(
+                    JavaGenericListBlockGenerator.generate(
+                            field.name, resolvedListType, resolvedElement, projectIndex));
+            for (HashMap<String, Object> definition : generated) {
+                String blockName = stringValue(definition.get("name"));
+                if (!addedNames.containsKey(blockName)) {
+                    addedNames.put(blockName, canonical);
+                    blocks.add(definition);
+                }
+            }
+            addedNames.put(blockKey, canonical);
         }
     }
 
