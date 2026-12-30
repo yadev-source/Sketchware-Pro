@@ -32,7 +32,7 @@ public final class JavaGenericListBlockGenerator {
         }
         if (element == null) return result;
 
-        String receiverSocket = "%m." + declaredType;
+        String receiverSocket = "%m.";
         String elementSocket = element.getParameterPlaceholder();
         if (projectIndex != null && projectIndex.containsFullName(elementType)) {
             elementSocket = "%m." + nativeMenuType(elementType, projectIndex);
