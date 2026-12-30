@@ -100,6 +100,20 @@ public class DefaultExtraMenuBean {
             }
         }
         if (projectMenuType != null && projectTypeResolver != null) {
+            // Include regular Java fields from the active source file. These
+            // declarations may not exist in Sketchware's custom-variable tables.
+            String activeSource = JavaManagerBlocks.readProjectJavaSource(sc_id, javaName);
+            for (JavaFieldDeclarationParser.FieldInfo field
+                    : JavaFieldDeclarationParser.parseSourceFields(activeSource)) {
+                String resolvedType = projectTypeResolver.resolveType(field.type);
+                if (resolvedType != null
+                        && projectTypeResolver.isProjectType(resolvedType)
+                        && projectTypeResolver.isAssignableTo(resolvedType, projectMenuType)
+                        && !menus.contains(field.name)) {
+                    menus.add(field.name);
+                }
+            }
+
             String simpleProjectType = projectMenuType.substring(
                     projectMenuType.lastIndexOf('.') + 1);
             title = "Select a " + simpleProjectType + " Variable";
