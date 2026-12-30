@@ -38,6 +38,8 @@ import mod.yadev.javamanager.diagnostics.JavaMethodValidator;
 public final class JavaManagerBlocks {
 
     private static final String BLOCK_PREFIX = "yadev_java_";
+    private static final Map<String, Map<String, HashMap<String, Object>>>
+            GENERIC_LIST_BLOCKS = new HashMap<>();
     private static String currentProjectId;
     private static final Map<String, ArrayList<JavaMethodDiagnostic>> DIAGNOSTICS =
             new HashMap<>();
@@ -94,33 +96,75 @@ public final class JavaManagerBlocks {
         }
     }
 
-    /** Adds generic-list operation blocks to the native List palette. */
+    /** Adds generic-list operations from Sketchware's custom-list metadata. */
     public static void populateGenericListBlocks(
-            LogicEditorActivity editor, int titleBgColor) {
-        if (editor == null) return;
-        String scId = editor.getIntent().getStringExtra("sc_id");
-        if (scId == null || scId.isEmpty()) scId = getCurrentProjectId();
-        for (HashMap<String, Object> definition : getDefinitions(scId)) {
-            if (!Boolean.TRUE.equals(definition.get("javaGenericList"))) continue;
-            String type = stringValue(definition.get("type"));
-            String typeName = stringValue(definition.get("typeName"));
-            String name = stringValue(definition.get("name"));
-            if (!name.isEmpty()) {
-                editor.a("", type, typeName, name);
+            LogicEditorActivity editor, int titleBgColor,
+            ArrayList<String> customListDeclarations) {
+        if (editor == null || customListDeclarations == null
+                || customListDeclarations.isEmpty()) return;
+        String scId = editor.scId;
+        JavaTypeResolver resolver = createProjectTypeResolver(
+                scId, editor.M.getJavaName());
+        if (resolver == null) return;
+        JavaProjectClassIndex index = buildProjectClassIndex(collectProjectJavaFiles(scId));
+        Map<String, HashMap<String, Object>> registered = new HashMap<>();
+
+        for (String declaration : customListDeclarations) {
+            ArrayList<JavaFieldDeclarationParser.FieldInfo> fields =
+                    new ArrayList<>(JavaFieldDeclarationParser.parse(declaration));
+            for (JavaFieldDeclarationParser.FieldInfo field : fields) {
+                String elementType = resolver.resolveType(field.type);
+                if (elementType == null) continue;
+                List<HashMap<String, Object>> generated =
+                        JavaGenericListBlockGenerator.generate(
+                                field.name, "List<" + elementType + ">",
+                                elementType, index);
+                if (generated.isEmpty()) continue;
+
+                editor.a("List " + simpleTypeName(elementType), titleBgColor);
+                for (HashMap<String, Object> definition : generated) {
+                    String blockName = stringValue(definition.get("name"));
+                    registered.put(blockName, new HashMap<>(definition));
+                    editor.a("", stringValue(definition.get("type")),
+                            stringValue(definition.get("typeName")), blockName);
+                }
             }
         }
+
+        synchronized (GENERIC_LIST_BLOCKS) {
+            GENERIC_LIST_BLOCKS.put(scId, registered);
+        }
+    }
+
+    private static String simpleTypeName(String type) {
+        int dot = type.lastIndexOf('.');
+        return dot >= 0 ? type.substring(dot + 1) : type;
     }
 
     /** Finds one generated definition for the project's code generator. */
     public static ExtraBlockInfo findDefinition(String scId, String blockName) {
         if (blockName == null || !blockName.startsWith(BLOCK_PREFIX)) return null;
 
+        synchronized (GENERIC_LIST_BLOCKS) {
+            Map<String, HashMap<String, Object>> projectBlocks =
+                    GENERIC_LIST_BLOCKS.get(scId);
+            if (projectBlocks != null && projectBlocks.containsKey(blockName)) {
+                return toExtraBlockInfo(projectBlocks.get(blockName));
+            }
+        }
+
         HashMap<String, Object> definition =
                 JavaBlockDefinitionResolver.find(getDefinitions(scId), blockName);
         if (definition == null) return null;
 
+        return toExtraBlockInfo(definition);
+    }
+
+    private static ExtraBlockInfo toExtraBlockInfo(
+            HashMap<String, Object> definition) {
+        if (definition == null) return null;
         ExtraBlockInfo info = new ExtraBlockInfo();
-        info.setName(blockName);
+        info.setName(stringValue(definition.get("name")));
         info.setSpec(stringValue(definition.get("spec")));
         info.setCode(stringValue(definition.get("code")));
         info.setColor(0xff7B1FA2);
@@ -239,6 +283,9 @@ public final class JavaManagerBlocks {
 
     /** Clears cached Java block definitions and diagnostics for one project. */
     public static void invalidateProjectCache(String scId) {
+        synchronized (GENERIC_LIST_BLOCKS) {
+            GENERIC_LIST_BLOCKS.remove(scId);
+        }
         JavaBlockDefinitionResolver.invalidate(scId);
         synchronized (DIAGNOSTICS) {
             DIAGNOSTICS.remove(scId);
@@ -250,6 +297,9 @@ public final class JavaManagerBlocks {
 
     /** Clears all cached Java block definitions. */
     public static void invalidateAllCaches() {
+        synchronized (GENERIC_LIST_BLOCKS) {
+            GENERIC_LIST_BLOCKS.clear();
+        }
         JavaBlockDefinitionResolver.invalidateAll();
         synchronized (DIAGNOSTICS) {
             DIAGNOSTICS.clear();
