@@ -443,7 +443,8 @@ public class ExtraPaletteBlock {
                 extraBlocks.isListUsed(3)
         );
         // Add operations generated for Java fields such as ArrayList<GameCharacter>.
-        JavaManagerBlocks.populateGenericListBlocks(logicEditor, getTitleBgColor());
+        JavaManagerBlocks.populateGenericListBlocks(
+                logicEditor, getTitleBgColor(), jC.a(sc_id).d(javaName, 4));
     }
 
     public void setBlock(int paletteId, int paletteColor) {
