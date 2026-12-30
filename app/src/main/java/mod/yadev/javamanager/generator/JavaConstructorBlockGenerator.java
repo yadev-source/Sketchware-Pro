@@ -66,6 +66,61 @@ public final class JavaConstructorBlockGenerator {
         return definition;
     }
 
+
+    /** Generates a value block whose result is the constructed project object. */
+    public static HashMap<String, Object> generateExpression(
+            String className, String fullClassName,
+            List<JavaParameterParser.ParameterInfo> parameters,
+            String blockName, JavaProjectClassIndex projectIndex) {
+        if (empty(className) || empty(fullClassName) || empty(blockName)
+                || parameters == null) return null;
+        JavaTypeInfo objectType =
+                JavaTypeRegistry.forProjectParameterType(fullClassName, projectIndex);
+        if (objectType == null) return null;
+
+        StringBuilder spec = new StringBuilder("new ").append(className);
+        ArrayList<String> args = new ArrayList<>();
+        int socket = 1;
+        for (JavaParameterParser.ParameterInfo parameter : parameters) {
+            if (parameter == null) return null;
+            if (JavaTypeRegistry.isContextType(parameter.type)) {
+                args.add("getApplicationContext()");
+                continue;
+            }
+            JavaTypeInfo type = JavaTypeRegistry.forParameterType(parameter.type);
+            if (type == null) {
+                type = JavaTypeRegistry.forProjectParameterType(
+                        parameter.type, projectIndex);
+            }
+            if (type == null || type.getParameterPlaceholder() == null) return null;
+            spec.append(" ").append(parameter.name).append(" ")
+                    .append(type.getParameterPlaceholder());
+            args.add(type.formatArgument(socket++));
+        }
+
+        StringBuilder code = new StringBuilder("new ")
+                .append(className).append("(");
+        for (int i = 0; i < args.size(); i++) {
+            if (i > 0) code.append(", ");
+            code.append(args.get(i));
+        }
+        code.append(")");
+
+        HashMap<String, Object> definition = new HashMap<>();
+        definition.put("name", blockName);
+        definition.put("type", "v");
+        definition.put("typeName", fullClassName);
+        definition.put("code", code.toString());
+        definition.put("color", "#7B1FA2");
+        definition.put("palette", "-1");
+        definition.put("spec", spec.toString());
+        definition.put("javaClassName", className);
+        definition.put("javaFullClassName", fullClassName);
+        definition.put("javaConstructor", true);
+        definition.put("javaConstructorExpression", true);
+        return definition;
+    }
+
     private static String menuType(String fullName, JavaProjectClassIndex index) {
         int dot = fullName.lastIndexOf('.');
         String simple = dot < 0 ? fullName : fullName.substring(dot + 1);
