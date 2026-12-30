@@ -54,4 +54,31 @@ public class JavaFieldDeclarationParserTest {
         assertEquals("com.example.User", fields.get(0).type);
         assertEquals("user", fields.get(0).name);
     }
+
+    @Test
+    public void parsesFieldsFromMainActivityAndIgnoresMethodLocals() {
+        String source =
+                "package com.example.test;\\n" +
+                "public class MainActivity extends Activity {\\n" +
+                "  private Animal animal;\\n" +
+                "  private Vehicle vehicle;\\n" +
+                "  private Dog dog;\\n" +
+                "  private Cat cat;\\n" +
+                "  private Puppy puppy;\\n" +
+                "  protected void onCreate(Bundle state) {\\n" +
+                "    Dog localDog;\\n" +
+                "    animal = new Animal();\\n" +
+                "  }\\n" +
+                "}";
+
+        List<JavaFieldDeclarationParser.FieldInfo> fields =
+                JavaFieldDeclarationParser.parseSourceFields(source);
+
+        assertEquals(5, fields.size());
+        assertEquals("animal", fields.get(0).name);
+        assertEquals("vehicle", fields.get(1).name);
+        assertEquals("dog", fields.get(2).name);
+        assertEquals("cat", fields.get(3).name);
+        assertEquals("puppy", fields.get(4).name);
+    }
 }
