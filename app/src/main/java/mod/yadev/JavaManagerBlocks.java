@@ -558,9 +558,10 @@ public final class JavaManagerBlocks {
 
             String resolvedElement = resolver.resolveType(rawElement);
             if (resolvedElement == null) continue;
-            String resolvedCollection = rawCollection.startsWith("java.util.")
-                    ? rawCollection : (rawCollection.equals("List")
-                        ? "java.util.List" : "java.util.ArrayList");
+            // JavaTypeResolver canonicalizes java.util collection names to
+            // their simple names, which is also what the field dropdown uses.
+            String resolvedCollection = rawCollection.endsWith("ArrayList")
+                    ? "ArrayList" : "List";
             String resolvedListType = resolvedCollection + "<" + resolvedElement + ">";
             String canonical = field.name + ":" + resolvedListType;
             String blockKey = "list:" + canonical;
