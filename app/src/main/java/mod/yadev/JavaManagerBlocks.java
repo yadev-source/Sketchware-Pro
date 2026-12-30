@@ -14,6 +14,8 @@ import mod.hey.studios.editor.manage.block.ExtraBlockInfo;
 import pro.sketchware.utility.FilePathUtil;
 import pro.sketchware.utility.FileUtil;
 import mod.yadev.javamanager.parser.JavaClassParser;
+import mod.yadev.javamanager.parser.JavaConstructorParser;
+import mod.yadev.javamanager.generator.JavaConstructorBlockGenerator;
 import mod.yadev.javamanager.parser.JavaMethodParser;
 import mod.yadev.javamanager.model.JavaMethodInfo;
 import mod.yadev.javamanager.model.JavaMethodSignature;
@@ -360,6 +362,7 @@ public final class JavaManagerBlocks {
         JavaTypeResolver typeResolver = JavaTypeResolver.fromSource(
                 source, classInfo.packageName, className, projectIndex);
         boolean canCreateDefaultInstance = classInfo.canCreateDefaultInstance;
+        addJavaConstructorBlocks(source, classInfo, blocks, addedNames, projectIndex);
         boolean canCreateContextInstance = classInfo.canCreateContextInstance;
 
         for (JavaMethodParser.MethodInfo parsedMethod : JavaMethodParser.parse(
@@ -512,6 +515,65 @@ public final class JavaManagerBlocks {
                         "The method passed validation but its block definition could not be generated."));
             }
         }
+    }
+
+    /** Adds constructor assignment blocks for accessible project constructors. */
+    private static void addJavaConstructorBlocks(
+            String source, JavaClassParser.ClassInfo classInfo,
+            ArrayList<HashMap<String, Object>> blocks,
+            Map<String, String> addedNames, JavaProjectClassIndex projectIndex) {
+        JavaTypeResolver resolver = JavaTypeResolver.fromSource(
+                source, classInfo.packageName, classInfo.className, projectIndex);
+        for (JavaConstructorParser.ConstructorInfo constructor
+                : JavaConstructorParser.parse(
+                        source, classInfo.bodyStart, classInfo.bodyEnd,
+                        classInfo.className)) {
+            ArrayList<JavaParameterParser.ParameterInfo> parameters = new ArrayList<>();
+            ArrayList<String> signatureParts = new ArrayList<>();
+            boolean supported = true;
+            if (!constructor.parametersText.isEmpty()) {
+                for (String raw : JavaParameterParser.split(constructor.parametersText)) {
+                    JavaParameterParser.ParameterInfo parameter =
+                            JavaParameterParser.parse(raw);
+                    if (parameter == null) { supported = false; break; }
+                    String resolved = resolver.resolveType(parameter.type);
+                    if (resolved == null) { supported = false; break; }
+                    parameters.add(new JavaParameterParser.ParameterInfo(
+                            resolved, parameter.name));
+                    signatureParts.add(resolved);
+                }
+            }
+            if (!supported) continue;
+
+            String suffix = JavaMethodSignature.legacySuffix(signatureParts);
+            String blockName = (BLOCK_PREFIX + "new_" + classInfo.fullClassName
+                    + suffix).replaceAll("[^A-Za-z0-9_]", "_");
+            String canonical = classInfo.fullClassName + "#<init>("
+                    + joinConstructorSignature(signatureParts) + ")";
+            String existing = addedNames.get(blockName);
+            if (existing != null) {
+                if (existing.equals(canonical)) continue;
+                blockName += "_" + Integer.toHexString(canonical.hashCode());
+                if (addedNames.containsKey(blockName)) continue;
+            }
+            HashMap<String, Object> definition =
+                    JavaConstructorBlockGenerator.generate(
+                            classInfo.className, classInfo.fullClassName,
+                            parameters, blockName, projectIndex);
+            if (definition != null) {
+                addedNames.put(blockName, canonical);
+                blocks.add(definition);
+            }
+        }
+    }
+
+    private static String joinConstructorSignature(ArrayList<String> values) {
+        StringBuilder result = new StringBuilder();
+        for (String value : values) {
+            if (result.length() > 0) result.append(",");
+            result.append(value);
+        }
+        return result.toString();
     }
 
     private static String stringValue(Object value) {
