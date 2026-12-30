@@ -131,8 +131,9 @@ public final class JavaManagerBlocks {
                 for (HashMap<String, Object> definition : generated) {
                     String blockName = stringValue(definition.get("name"));
                     registered.put(blockName, new HashMap<>(definition));
-                    editor.a("", stringValue(definition.get("type")),
-                            stringValue(definition.get("typeName")), blockName);
+                    // Register by block name so LogicEditor resolves the definition
+                    // through BlockLoader.getBlockFromProject(), not as a variable block.
+                    editor.a(stringValue(definition.get("type")), blockName);
                 }
             }
         }
