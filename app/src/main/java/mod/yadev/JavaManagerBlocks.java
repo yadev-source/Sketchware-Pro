@@ -154,21 +154,29 @@ public final class JavaManagerBlocks {
         }
 
         Map<String, HashMap<String, Object>> registered = new HashMap<>();
-        editor.a("Custom Blocks", titleBgColor);
-
         for (HashMap<String, Object> definition : definitions) {
             if (!Boolean.TRUE.equals(definition.get("javaGenericList"))) continue;
 
             String blockName = stringValue(definition.get("name"));
-            String blockType = stringValue(definition.get("type"));
             if (blockName.isEmpty()) continue;
-
             registered.put(blockName, new HashMap<>(definition));
-            editor.a(blockType, blockName);
         }
 
+        // Register definitions BEFORE creating palette views. LogicEditorActivity.a()
+        // creates a block view immediately, and BlockLoader resolves its spec/code
+        // during that operation. Registering afterwards produces blank blocks on
+        // the first visit; revisiting the palette then appears to fix the issue.
         synchronized (GENERIC_LIST_BLOCKS) {
             GENERIC_LIST_BLOCKS.put(scId, registered);
+        }
+
+        editor.a("Custom Blocks", titleBgColor);
+        for (HashMap<String, Object> definition : registered.values()) {
+            String blockName = stringValue(definition.get("name"));
+            String blockType = stringValue(definition.get("type"));
+            if (!blockName.isEmpty()) {
+                editor.a(blockType, blockName);
+            }
         }
     }
 
