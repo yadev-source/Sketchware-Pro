@@ -6,7 +6,6 @@ import a.a.a.yq;
 
 import com.besome.sketch.editor.LogicEditorActivity;
 
-import pro.sketchware.SketchApplication;
 
 import java.io.File;
 import java.util.ArrayList;
