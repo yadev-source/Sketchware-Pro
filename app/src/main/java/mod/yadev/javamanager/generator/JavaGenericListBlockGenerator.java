@@ -32,41 +32,42 @@ public final class JavaGenericListBlockGenerator {
         }
         if (element == null) return result;
 
-        String receiverSocket = "%m.list";
         String elementSocket = element.getParameterPlaceholder();
         if (projectIndex != null && projectIndex.containsFullName(elementType)) {
             elementSocket = "%m." + nativeMenuType(elementType, projectIndex);
         }
         if (elementSocket == null) return result;
 
+        // Each custom list owns a palette section. Its receiver is therefore
+        // fixed to the declared field instead of using the generic %m.list menu.
         String prefix = "yadev_java_list_" + safe(listName) + "_";
         add(result, prefix + "contains", "b",
-                elementSocket + " in " + receiverSocket + " contains",
-                "%2$s.contains(%1$s)", "", listName, declaredType, elementType);
+                elementSocket + " in " + listName + " contains",
+                listName + ".contains(%1$s)", "", listName, declaredType, elementType);
         add(result, prefix + "index_of", "d",
-                "index " + elementSocket + " in " + receiverSocket,
-                "%2$s.indexOf(%1$s)", "", listName, declaredType, elementType);
+                "index " + elementSocket + " in " + listName,
+                listName + ".indexOf(%1$s)", "", listName, declaredType, elementType);
         add(result, prefix + "get", "v",
-                "get at %d of " + receiverSocket,
-                "%2$s.get(%1$s)", elementType, listName, declaredType, elementType);
+                "get at %d of " + listName,
+                listName + ".get(%1$s)", elementType, listName, declaredType, elementType);
         add(result, prefix + "add", " ",
-                "add " + elementSocket + " to " + receiverSocket,
-                "%2$s.add(%1$s);", "", listName, declaredType, elementType);
+                "add " + elementSocket + " to " + listName,
+                listName + ".add(%1$s);", "", listName, declaredType, elementType);
         add(result, prefix + "insert", " ",
-                "insert " + elementSocket + " at %d to " + receiverSocket,
-                "%3$s.add(%2$s, %1$s);", "", listName, declaredType, elementType);
+                "insert " + elementSocket + " at %d to " + listName,
+                listName + ".add(%2$s, %1$s);", "", listName, declaredType, elementType);
         add(result, prefix + "set", " ",
-                "set %d of " + receiverSocket + " to " + elementSocket,
-                "%2$s.set(%1$s, %3$s);", "", listName, declaredType, elementType);
+                "set %d of " + listName + " to " + elementSocket,
+                listName + ".set(%1$s, %2$s);", "", listName, declaredType, elementType);
         add(result, prefix + "remove", " ",
-                "remove at %d of " + receiverSocket,
-                "%2$s.remove(%1$s);", "", listName, declaredType, elementType);
+                "remove at %d of " + listName,
+                listName + ".remove(%1$s);", "", listName, declaredType, elementType);
         add(result, prefix + "size", "d",
-                "size of " + receiverSocket,
-                "%1$s.size()", "", listName, declaredType, elementType);
+                "size of " + listName,
+                listName + ".size()", "", listName, declaredType, elementType);
         add(result, prefix + "clear", " ",
-                "clear " + receiverSocket,
-                "%1$s.clear();", "", listName, declaredType, elementType);
+                "clear " + listName,
+                listName + ".clear();", "", listName, declaredType, elementType);
         return result;
     }
 
