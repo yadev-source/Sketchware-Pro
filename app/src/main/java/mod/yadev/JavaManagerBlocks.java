@@ -170,12 +170,27 @@ public final class JavaManagerBlocks {
             GENERIC_LIST_BLOCKS.put(scId, registered);
         }
 
-        editor.a("Custom Blocks", titleBgColor);
+        // Group operations under a header named after each custom-list field.
+        // This keeps multiple custom lists visually separate in the native List palette.
+        ArrayList<String> listNames = new ArrayList<>();
         for (HashMap<String, Object> definition : registered.values()) {
-            String blockName = stringValue(definition.get("name"));
-            String blockType = stringValue(definition.get("type"));
-            if (!blockName.isEmpty()) {
-                editor.a(blockType, blockName);
+            String listName = stringValue(definition.get("javaListVariable"));
+            if (!listName.isEmpty() && !listNames.contains(listName)) {
+                listNames.add(listName);
+            }
+        }
+        java.util.Collections.sort(listNames);
+        for (String listName : listNames) {
+            editor.a("List: " + listName, titleBgColor);
+            for (HashMap<String, Object> definition : registered.values()) {
+                if (!listName.equals(stringValue(definition.get("javaListVariable")))) {
+                    continue;
+                }
+                String blockName = stringValue(definition.get("name"));
+                String blockType = stringValue(definition.get("type"));
+                if (!blockName.isEmpty()) {
+                    editor.a(blockType, blockName);
+                }
             }
         }
     }
