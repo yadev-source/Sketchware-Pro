@@ -410,6 +410,20 @@ public final class JavaManagerBlocks {
         }
 
         String clean = JavaSourceParser.maskCommentsAndLiterals(source);
+
+        // Parse generic list fields before JavaClassParser filters source classes.
+        // MainActivity and other Android components may not be eligible for
+        // Java Manager method blocks, but their fields must still create List blocks.
+        String sourceClassName = file.getName();
+        if (sourceClassName.endsWith(".java")) {
+            sourceClassName = sourceClassName.substring(0, sourceClassName.length() - 5);
+        }
+        String sourcePackageName = JavaSourceParser.getPackageName(source);
+        JavaTypeResolver sourceTypeResolver = JavaTypeResolver.fromSource(
+                source, sourcePackageName, sourceClassName, projectIndex);
+        addJavaGenericListBlocks(
+                source, sourceTypeResolver, blocks, addedNames, projectIndex);
+
         JavaClassParser.ClassInfo classInfo = JavaClassParser.parse(clean, file.getName());
         if (classInfo == null) {
             diagnostics.add(new JavaMethodDiagnostic(
@@ -427,7 +441,6 @@ public final class JavaManagerBlocks {
         JavaTypeResolver typeResolver = JavaTypeResolver.fromSource(
                 source, classInfo.packageName, className, projectIndex);
         boolean canCreateDefaultInstance = classInfo.canCreateDefaultInstance;
-        addJavaGenericListBlocks(source, typeResolver, blocks, addedNames, projectIndex);
 
         addJavaConstructorBlocks(source, classInfo, blocks, addedNames, projectIndex);
         boolean canCreateContextInstance = classInfo.canCreateContextInstance;
@@ -601,6 +614,18 @@ public final class JavaManagerBlocks {
                     && !rawCollection.equals("java.util.List")) continue;
             String rawElement = rawType.substring(open + 1, close);
             if (rawElement.contains("<") || rawElement.contains(">")) continue;
+
+            // These three collection element types are Sketchware's native lists.
+            // They already have built-in palette operations and must not be duplicated.
+            String normalizedElement = JavaTypeRegistry.normalize(rawElement);
+            if ("Double".equals(normalizedElement)
+                    || "java.lang.Double".equals(normalizedElement)
+                    || "String".equals(normalizedElement)
+                    || "java.lang.String".equals(normalizedElement)
+                    || "HashMap<String,Object>".equals(normalizedElement)
+                    || "java.util.HashMap<String,Object>".equals(normalizedElement)) {
+                continue;
+            }
 
             String resolvedElement = resolver.resolveType(rawElement);
             if (resolvedElement == null) continue;
