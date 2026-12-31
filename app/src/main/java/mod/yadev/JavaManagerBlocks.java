@@ -2,8 +2,11 @@ package mod.yadev;
 
 import android.util.Pair;
 import a.a.a.jC;
+import a.a.a.yq;
 
 import com.besome.sketch.editor.LogicEditorActivity;
+
+import pro.sketchware.SketchApplication;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -118,6 +121,39 @@ public final class JavaManagerBlocks {
         String scId = editor.scId;
         ArrayList<HashMap<String, Object>> definitions = getDefinitions(scId);
 
+        // Sketchware custom fields may not exist as ordinary Java files.
+        // Generate the current Activity source through Sketchware's own
+        // generator, as DesignActivity does for "Show source code".
+        String activitySource = getGeneratedActivitySource(editor, scId);
+        if (!activitySource.isEmpty()) {
+            ArrayList<File> projectFiles = collectProjectJavaFiles(scId);
+            JavaProjectClassIndex projectIndex = buildProjectClassIndex(projectFiles);
+            String javaName = editor.M == null ? "" : editor.M.getJavaName();
+            String className = javaName.endsWith(".java")
+                    ? javaName.substring(0, javaName.length() - 5) : javaName;
+            JavaTypeResolver resolver = JavaTypeResolver.fromSource(
+                    activitySource,
+                    JavaSourceParser.getPackageName(activitySource),
+                    className,
+                    projectIndex);
+
+            ArrayList<HashMap<String, Object>> generated = new ArrayList<>();
+            Map<String, String> generatedNames = new HashMap<>();
+            addJavaGenericListBlocks(
+                    activitySource, resolver, generated, generatedNames, projectIndex);
+
+            Set<String> existingNames = new HashSet<>();
+            for (HashMap<String, Object> definition : definitions) {
+                existingNames.add(stringValue(definition.get("name")));
+            }
+            for (HashMap<String, Object> definition : generated) {
+                String name = stringValue(definition.get("name"));
+                if (!name.isEmpty() && existingNames.add(name)) {
+                    definitions.add(definition);
+                }
+            }
+        }
+
         Map<String, HashMap<String, Object>> registered = new HashMap<>();
         editor.a("Custom Blocks", titleBgColor);
 
@@ -231,6 +267,33 @@ public final class JavaManagerBlocks {
 
         return JavaTypeResolver.fromSource(
                 source, packageName, className, index);
+    }
+
+    /**
+     * Generates the currently edited Activity source using Sketchware's own
+     * source generator, matching DesignActivity.showCurrentActivitySrcCode().
+     */
+    private static String getGeneratedActivitySource(
+            LogicEditorActivity editor, String scId) {
+        if (editor == null || editor.M == null
+                || scId == null || scId.trim().isEmpty()) return "";
+
+        try {
+            String javaName = editor.M.getJavaName();
+            if (javaName == null || javaName.trim().isEmpty()) return "";
+
+            return new yq(editor, scId).getFileSrc(
+                    javaName,
+                    jC.b(scId),
+                    jC.a(scId),
+                    jC.c(scId));
+        } catch (Exception e) {
+            android.util.Log.e(
+                    "JavaManagerBlocks",
+                    "Unable to generate current Activity source for List blocks",
+                    e);
+            return "";
+        }
     }
 
     /**
