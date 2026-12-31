@@ -443,8 +443,17 @@ public class ExtraPaletteBlock {
                 extraBlocks.isListUsed(3)
         );
         // Add operations generated for Java fields such as ArrayList<GameCharacter>.
+        ArrayList<String> customListNames = new ArrayList<>();
+        for (Pair<Integer, String> item : jC.a(sc_id).j(javaName)) {
+            if (item.first != 1 && item.first != 2 && item.first != 3) {
+                String variableName = CustomVariableUtil.getVariableName(item.second);
+                if (variableName != null && !customListNames.contains(variableName)) {
+                    customListNames.add(variableName);
+                }
+            }
+        }
         JavaManagerBlocks.populateGenericListBlocks(
-                logicEditor, getTitleBgColor(), jC.a(sc_id).d(javaName, 4));
+                logicEditor, getTitleBgColor(), customListNames);
     }
 
     public void setBlock(int paletteId, int paletteColor) {
