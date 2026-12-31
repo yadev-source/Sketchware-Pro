@@ -100,45 +100,56 @@ public final class JavaManagerBlocks {
     /** Adds generic-list operations from Sketchware's custom-list metadata. */
     public static void populateGenericListBlocks(
             LogicEditorActivity editor, int titleBgColor,
-            ArrayList<String> customListDeclarations) {
+            ArrayList<String> customListNames) {
         if (editor == null) return;
         String scId = editor.scId;
         Map<String, HashMap<String, Object>> registered = new HashMap<>();
-        if (customListDeclarations == null || customListDeclarations.isEmpty()) {
+        // Keep this header as a diagnostic marker while validating metadata flow.
+        editor.a("Custom Blocks", titleBgColor);
+        if (customListNames == null || customListNames.isEmpty()) {
             synchronized (GENERIC_LIST_BLOCKS) {
                 GENERIC_LIST_BLOCKS.put(scId, registered);
             }
             return;
         }
-        // Temporary visibility probe: this header confirms that the List palette
-        // reached the Java Manager custom-list registration path.
-        editor.a("Custom Blocks", titleBgColor);
 
         JavaTypeResolver resolver = createProjectTypeResolver(
                 scId, editor.M.getJavaName());
         if (resolver == null) return;
-        JavaProjectClassIndex index = buildProjectClassIndex(collectProjectJavaFiles(scId));
+        ArrayList<File> projectFiles = collectProjectJavaFiles(scId);
+        JavaProjectClassIndex index = buildProjectClassIndex(projectFiles);
+        Map<String, JavaFieldDeclarationParser.FieldInfo> fieldsByName = new HashMap<>();
+        for (File sourceFile : projectFiles) {
+            String source = FileUtil.readFileIfExist(sourceFile.getAbsolutePath());
+            for (JavaFieldDeclarationParser.FieldInfo field
+                    : JavaFieldDeclarationParser.parseSourceFields(source)) {
+                fieldsByName.put(field.name, field);
+            }
+        }
 
-        for (String declaration : customListDeclarations) {
-            ArrayList<JavaFieldDeclarationParser.FieldInfo> fields =
-                    new ArrayList<>(JavaFieldDeclarationParser.parse(declaration));
-            for (JavaFieldDeclarationParser.FieldInfo field : fields) {
-                String elementType = resolver.resolveType(field.type);
-                if (elementType == null) continue;
-                List<HashMap<String, Object>> generated =
-                        JavaGenericListBlockGenerator.generate(
-                                field.name, "List<" + elementType + ">",
-                                elementType, index);
-                if (generated.isEmpty()) continue;
+        for (String listName : customListNames) {
+            JavaFieldDeclarationParser.FieldInfo field = fieldsByName.get(listName);
+            if (field == null) continue;
+            String rawType = JavaTypeRegistry.normalize(field.type);
+            int open = rawType.indexOf('<');
+            int close = rawType.lastIndexOf('>');
+            if (open < 0 || close <= open || close != rawType.length() - 1) continue;
+            String collection = rawType.substring(0, open);
+            if (!collection.endsWith("ArrayList") && !collection.endsWith("List")) continue;
+            String elementType = resolver.resolveType(rawType.substring(open + 1, close));
+            if (elementType == null) continue;
 
-                editor.a("List " + simpleTypeName(elementType), titleBgColor);
-                for (HashMap<String, Object> definition : generated) {
-                    String blockName = stringValue(definition.get("name"));
-                    registered.put(blockName, new HashMap<>(definition));
-                    // Register by block name so LogicEditor resolves the definition
-                    // through BlockLoader.getBlockFromProject(), not as a variable block.
-                    editor.a(stringValue(definition.get("type")), blockName);
-                }
+            List<HashMap<String, Object>> generated =
+                    JavaGenericListBlockGenerator.generate(
+                            listName, collection.substring(collection.lastIndexOf('.') + 1)
+                                    + "<" + elementType + ">", elementType, index);
+            if (generated.isEmpty()) continue;
+
+            editor.a("List " + simpleTypeName(elementType), titleBgColor);
+            for (HashMap<String, Object> definition : generated) {
+                String blockName = stringValue(definition.get("name"));
+                registered.put(blockName, new HashMap<>(definition));
+                editor.a(stringValue(definition.get("type")), blockName);
             }
         }
 
