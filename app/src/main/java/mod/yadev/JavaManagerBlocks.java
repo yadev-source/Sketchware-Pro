@@ -1,5 +1,8 @@
 package mod.yadev;
 
+import android.util.Pair;
+import a.a.a.jC;
+
 import com.besome.sketch.editor.LogicEditorActivity;
 
 import java.io.File;
@@ -14,6 +17,7 @@ import java.util.Set;
 import mod.hey.studios.editor.manage.block.ExtraBlockInfo;
 import pro.sketchware.utility.FilePathUtil;
 import pro.sketchware.utility.FileUtil;
+import pro.sketchware.utility.CustomVariableUtil;
 import mod.yadev.javamanager.parser.JavaClassParser;
 import mod.yadev.javamanager.parser.JavaFieldDeclarationParser;
 import mod.yadev.javamanager.parser.JavaConstructorParser;
@@ -97,16 +101,31 @@ public final class JavaManagerBlocks {
         }
     }
 
-    /** Adds generic-list operations from Sketchware's custom-list metadata. */
-    public static void populateGenericListBlocks(
-            LogicEditorActivity editor, int titleBgColor,
-            ArrayList<String> customListNames) {
+    /**
+     * Creates generic-list blocks and places them in the native List palette.
+     * Metadata lookup, type resolution, generation and registration are owned
+     * by JavaManagerBlocks; ExtraPaletteBlock only calls this entry point.
+     */
+    public static void populateListPalette(
+            LogicEditorActivity editor, int titleBgColor) {
         if (editor == null) return;
         String scId = editor.scId;
+        String javaName = editor.M == null ? null : editor.M.getJavaName();
+        ArrayList<String> customListNames = new ArrayList<>();
+        if (javaName != null && !javaName.trim().isEmpty()) {
+            for (Pair<Integer, String> item : jC.a(scId).j(javaName)) {
+                if (item == null || item.first == 1
+                        || item.first == 2 || item.first == 3) continue;
+                String variableName = CustomVariableUtil.getVariableName(item.second);
+                if (variableName != null && !customListNames.contains(variableName)) {
+                    customListNames.add(variableName);
+                }
+            }
+        }
+
         Map<String, HashMap<String, Object>> registered = new HashMap<>();
-        // Keep this header as a diagnostic marker while validating metadata flow.
         editor.a("Custom Blocks", titleBgColor);
-        if (customListNames == null || customListNames.isEmpty()) {
+        if (customListNames.isEmpty()) {
             synchronized (GENERIC_LIST_BLOCKS) {
                 GENERIC_LIST_BLOCKS.put(scId, registered);
             }
