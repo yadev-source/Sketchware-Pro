@@ -198,50 +198,46 @@ public final class JavaManagerBlocks {
     }
 
     /**
-     * Generates setter blocks for primitive numeric fields declared in the
-     * current Activity's custom Java field declarations. Sketchware's native
-     * Number variables are double, so double is intentionally excluded.
+     * Adds one reusable setter block for int fields in the current Activity.
+     * The %m.int socket is populated by Sketchware's custom-variable menu,
+     * so the same block can target any declared int field.
      */
     public static void populateNumericFieldVariableBlocks(
             LogicEditorActivity editor, String scId,
             List<String> declarations, int titleBgColor) {
         if (editor == null || scId == null || declarations == null) return;
 
-        Map<String, HashMap<String, Object>> registered = new HashMap<>();
+        boolean hasIntField = false;
         for (String declaration : declarations) {
             for (JavaFieldDeclarationParser.FieldInfo field
                     : JavaFieldDeclarationParser.parse(declaration)) {
-                String type = JavaTypeRegistry.normalize(field.type);
-                if (!("int".equals(type) || "long".equals(type)
-                        || "float".equals(type) || "short".equals(type)
-                        || "byte".equals(type))) {
-                    continue;
+                if ("int".equals(JavaTypeRegistry.normalize(field.type))) {
+                    hasIntField = true;
+                    break;
                 }
-
-                String blockName = (BLOCK_PREFIX + "field_set_" + field.name)
-                        .replaceAll("[^A-Za-z0-9_]", "_");
-                HashMap<String, Object> definition = new HashMap<>();
-                definition.put("name", blockName);
-                definition.put("type", " ");
-                definition.put("spec", "set " + field.name + " to %d");
-                definition.put("code", field.name + " = %1$s;");
-                definition.put("javaNumericField", true);
-                definition.put("javaFieldVariable", field.name);
-                definition.put("javaFieldType", type);
-                registered.put(blockName, definition);
             }
+            if (hasIntField) break;
+        }
+
+        Map<String, HashMap<String, Object>> registered = new HashMap<>();
+        if (hasIntField) {
+            String blockName = BLOCK_PREFIX + "set_int_variable";
+            HashMap<String, Object> definition = new HashMap<>();
+            definition.put("name", blockName);
+            definition.put("type", " ");
+            definition.put("spec", "set %m.int to %d");
+            definition.put("code", "%1$s = %2$s;");
+            definition.put("javaNumericField", true);
+            registered.put(blockName, definition);
         }
 
         synchronized (NUMERIC_FIELD_BLOCKS) {
             NUMERIC_FIELD_BLOCKS.put(scId, registered);
         }
 
-        for (HashMap<String, Object> definition : registered.values()) {
-            String variableName = stringValue(definition.get("javaFieldVariable"));
-            String blockName = stringValue(definition.get("name"));
-            if (variableName.isEmpty() || blockName.isEmpty()) continue;
-            editor.a("Variable: " + variableName, titleBgColor);
-            editor.a(" ", blockName);
+        if (hasIntField) {
+            editor.a("Integer", titleBgColor);
+            editor.a(" ", BLOCK_PREFIX + "set_int_variable");
         }
     }
 
