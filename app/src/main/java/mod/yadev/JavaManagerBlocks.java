@@ -47,6 +47,8 @@ public final class JavaManagerBlocks {
     private static final String BLOCK_PREFIX = "yadev_java_";
     private static final Map<String, Map<String, HashMap<String, Object>>>
             GENERIC_LIST_BLOCKS = new HashMap<>();
+    private static final Map<String, Map<String, HashMap<String, Object>>>
+            NUMERIC_FIELD_BLOCKS = new HashMap<>();
     private static String currentProjectId;
     private static final Map<String, ArrayList<JavaMethodDiagnostic>> DIAGNOSTICS =
             new HashMap<>();
@@ -195,6 +197,54 @@ public final class JavaManagerBlocks {
         }
     }
 
+    /**
+     * Generates setter blocks for primitive numeric fields declared in the
+     * current Activity's custom Java field declarations. Sketchware's native
+     * Number variables are double, so double is intentionally excluded.
+     */
+    public static void populateNumericFieldVariableBlocks(
+            LogicEditorActivity editor, String scId,
+            List<String> declarations, int titleBgColor) {
+        if (editor == null || scId == null || declarations == null) return;
+
+        Map<String, HashMap<String, Object>> registered = new HashMap<>();
+        for (String declaration : declarations) {
+            for (JavaFieldDeclarationParser.FieldInfo field
+                    : JavaFieldDeclarationParser.parse(declaration)) {
+                String type = JavaTypeRegistry.normalize(field.type);
+                if (!("int".equals(type) || "long".equals(type)
+                        || "float".equals(type) || "short".equals(type)
+                        || "byte".equals(type))) {
+                    continue;
+                }
+
+                String blockName = (BLOCK_PREFIX + "field_set_" + field.name)
+                        .replaceAll("[^A-Za-z0-9_]", "_");
+                HashMap<String, Object> definition = new HashMap<>();
+                definition.put("name", blockName);
+                definition.put("type", " ");
+                definition.put("spec", "set " + field.name + " to %d");
+                definition.put("code", field.name + " = %1$s;");
+                definition.put("javaNumericField", true);
+                definition.put("javaFieldVariable", field.name);
+                definition.put("javaFieldType", type);
+                registered.put(blockName, definition);
+            }
+        }
+
+        synchronized (NUMERIC_FIELD_BLOCKS) {
+            NUMERIC_FIELD_BLOCKS.put(scId, registered);
+        }
+
+        for (HashMap<String, Object> definition : registered.values()) {
+            String variableName = stringValue(definition.get("javaFieldVariable"));
+            String blockName = stringValue(definition.get("name"));
+            if (variableName.isEmpty() || blockName.isEmpty()) continue;
+            editor.a("Variable: " + variableName, titleBgColor);
+            editor.a(" ", blockName);
+        }
+    }
+
     /** Finds one generated definition for the project's code generator. */
     public static ExtraBlockInfo findDefinition(String scId, String blockName) {
         if (blockName == null || !blockName.startsWith(BLOCK_PREFIX)) return null;
@@ -202,6 +252,14 @@ public final class JavaManagerBlocks {
         synchronized (GENERIC_LIST_BLOCKS) {
             Map<String, HashMap<String, Object>> projectBlocks =
                     GENERIC_LIST_BLOCKS.get(scId);
+            if (projectBlocks != null && projectBlocks.containsKey(blockName)) {
+                return toExtraBlockInfo(projectBlocks.get(blockName));
+            }
+        }
+
+        synchronized (NUMERIC_FIELD_BLOCKS) {
+            Map<String, HashMap<String, Object>> projectBlocks =
+                    NUMERIC_FIELD_BLOCKS.get(scId);
             if (projectBlocks != null && projectBlocks.containsKey(blockName)) {
                 return toExtraBlockInfo(projectBlocks.get(blockName));
             }
@@ -368,6 +426,9 @@ public final class JavaManagerBlocks {
             GENERIC_LIST_BLOCKS.remove(scId);
         }
         JavaBlockDefinitionResolver.invalidate(scId);
+        synchronized (NUMERIC_FIELD_BLOCKS) {
+            NUMERIC_FIELD_BLOCKS.remove(scId);
+        }
         synchronized (DIAGNOSTICS) {
             DIAGNOSTICS.remove(scId);
         }
@@ -382,6 +443,9 @@ public final class JavaManagerBlocks {
             GENERIC_LIST_BLOCKS.clear();
         }
         JavaBlockDefinitionResolver.invalidateAll();
+        synchronized (NUMERIC_FIELD_BLOCKS) {
+            NUMERIC_FIELD_BLOCKS.clear();
+        }
         synchronized (DIAGNOSTICS) {
             DIAGNOSTICS.clear();
         }
