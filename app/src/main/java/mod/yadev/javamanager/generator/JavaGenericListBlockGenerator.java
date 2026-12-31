@@ -32,7 +32,7 @@ public final class JavaGenericListBlockGenerator {
         }
         if (element == null) return result;
 
-        String receiverSocket = "%m.";
+        String receiverSocket = "%m.list";
         String elementSocket = element.getParameterPlaceholder();
         if (projectIndex != null && projectIndex.containsFullName(elementType)) {
             elementSocket = "%m." + nativeMenuType(elementType, projectIndex);
@@ -41,8 +41,8 @@ public final class JavaGenericListBlockGenerator {
 
         String prefix = "yadev_java_list_" + safe(listName) + "_";
         add(result, prefix + "contains", "b",
-                receiverSocket + " contains " + elementSocket,
-                "%1$s.contains(%2$s)", "", listName, declaredType, elementType);
+                elementSocket + " in " + receiverSocket + " contains",
+                "%2$s.contains(%1$s)", "", listName, declaredType, elementType);
         add(result, prefix + "index_of", "d",
                 "index " + elementSocket + " in " + receiverSocket,
                 "%2$s.indexOf(%1$s)", "", listName, declaredType, elementType);
