@@ -209,6 +209,8 @@ public class ExtraPaletteBlock {
         ArrayList<String> customVariables2 = jC.a(sc_id).e(javaName, 6);
         JavaTypeResolver projectTypeResolver =
                 JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
+        JavaManagerBlocks.populateNumericFieldVariableBlocks(
+                logicEditor, sc_id, customVariables2, getTitleBgColor());
         for (int i = 0; i < customVariables2.size(); i++) {
             if (i == 0) logicEditor.a("Custom Variable", getTitleBgColor());
 
