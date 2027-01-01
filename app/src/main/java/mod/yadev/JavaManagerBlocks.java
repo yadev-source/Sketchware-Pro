@@ -932,14 +932,17 @@ public final class JavaManagerBlocks {
             }
         }
 
+        // Search the complete source file, not only the enclosing class body:
+        // callback interfaces are commonly declared in their own Java files.
         java.util.regex.Matcher interfaceMatcher = java.util.regex.Pattern.compile(
-                "\\b(?:public\\s+)?interface\\s+([A-Za-z_$][\\w$]*)"
-                + "\\s*\\{").matcher(body);
+                "\\b(?:(?:public|protected|private|static|abstract)\\s+)*interface\\s+"
+                + "([A-Za-z_$][\\w$]*)"
+                + "(?:\\s*<[^>{}]*>)?[^;{}]*\\{").matcher(clean);
         while (interfaceMatcher.find()) {
             String interfaceName = interfaceMatcher.group(1);
-            int open = classInfo.bodyStart + interfaceMatcher.end() - 1;
+            int open = interfaceMatcher.end() - 1;
             int close = matchingBrace(clean, open);
-            if (close < 0 || close > classInfo.bodyEnd) continue;
+            if (close < 0) continue;
             String interfaceBody = clean.substring(open + 1, close);
             java.util.regex.Matcher callbackMethod = java.util.regex.Pattern.compile(
                     "\\b([A-Za-z_$][\\w.$<>\\[\\]]*)\\s+"
@@ -1018,8 +1021,14 @@ public final class JavaManagerBlocks {
             int callbackParameterIndex = -1;
             for (int i = 0; i < allParameters.size(); i++) {
                 String type = allParameters.get(i).type;
-                if (type.equals(interfaceName)
-                        || type.equals(classInfo.fullClassName + "." + interfaceName)) {
+                String erasedType = type.replaceAll("\\s+", "");
+                int genericStart = erasedType.indexOf('<');
+                if (genericStart >= 0) erasedType = erasedType.substring(0, genericStart);
+                String packageType = classInfo.packageName.isEmpty()
+                        ? interfaceName : classInfo.packageName + "." + interfaceName;
+                if (erasedType.equals(interfaceName)
+                        || erasedType.equals(packageType)
+                        || erasedType.equals(classInfo.fullClassName + "." + interfaceName)) {
                     callbackParameterIndex = i;
                     break;
                 }
@@ -1057,8 +1066,8 @@ public final class JavaManagerBlocks {
             // method blocks. Each method block has its own single body placeholder.
             spec.append(" new ").append(interfaceName).append("() { %s });");
             if (args.length() > 0) args.append(",\n        ");
-            args.append("new ").append(classInfo.className).append(".")
-                    .append(interfaceName).append("() {\n")
+            String callbackType = allParameters.get(callbackParameterIndex).type;
+            args.append("new ").append(callbackType).append("() {\n")
                     .append("            %").append(socket).append("$s\n")
                     .append("        }");
 
