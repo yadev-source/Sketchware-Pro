@@ -937,16 +937,41 @@ public final class JavaManagerBlocks {
         java.util.regex.Matcher interfaceMatcher = java.util.regex.Pattern.compile(
                 "\\b(?:(?:public|protected|private|static|abstract)\\s+)*interface\\s+"
                 + "([A-Za-z_$][\\w$]*)"
-                + "(?:\\s*<[^>{}]*>)?[^;{}]*\\{").matcher(clean);
+                + "(?:\\s*<([^>{}]*)>)?[^;{}]*\\{").matcher(clean);
         while (interfaceMatcher.find()) {
             String interfaceName = interfaceMatcher.group(1);
+            Map<String, String> callbackTypeArguments = new HashMap<>();
+            String declaredTypeParameters = interfaceMatcher.group(2);
+            if (declaredTypeParameters != null) {
+                ArrayList<String> declared = JavaParameterParser.split(declaredTypeParameters);
+                for (JavaParameterParser.ParameterInfo candidate : allParameters) {
+                    String actual = candidate.type.replaceAll("\\s+", "");
+                    int genericStart = actual.indexOf('<');
+                    if (genericStart < 0 || !actual.substring(0, genericStart)
+                            .endsWith("." + interfaceName)
+                            && !actual.substring(0, genericStart).equals(interfaceName)) {
+                        continue;
+                    }
+                    String actualArguments = actual.substring(
+                            genericStart + 1, actual.lastIndexOf('>'));
+                    ArrayList<String> supplied = JavaParameterParser.split(actualArguments);
+                    if (declared.size() == supplied.size()) {
+                        for (int i = 0; i < declared.size(); i++) {
+                            String variable = declared.get(i).trim().split("\\s+")[0];
+                            callbackTypeArguments.put(variable, supplied.get(i).trim());
+                        }
+                    }
+                    break;
+                }
+            }
             int open = interfaceMatcher.end() - 1;
             int close = matchingBrace(clean, open);
             if (close < 0) continue;
             String interfaceBody = clean.substring(open + 1, close);
             java.util.regex.Matcher callbackMethod = java.util.regex.Pattern.compile(
                     "\\b([A-Za-z_$][\\w.$<>\\[\\]]*)\\s+"
-                    + "([A-Za-z_$][\\w$]*)\\s*\\(([^)]*)\\)\\s*;")
+                    + "([A-Za-z_$][\\w$]*)\\s*\\(([^)]*)\\)"
+                    + "(?:\\s+throws\\s+[A-Za-z_$][\\w.$]*(?:\\s*,\\s*[A-Za-z_$][\\w.$]*)*)?\\s*;")
                     .matcher(interfaceBody);
 
             ArrayList<HashMap<String, Object>> methodBlocks = new ArrayList<>();
@@ -968,7 +993,10 @@ public final class JavaManagerBlocks {
                         JavaParameterParser.ParameterInfo parameter =
                                 JavaParameterParser.parse(raw);
                         if (parameter == null) { valid = false; break; }
-                        String resolved = resolver.resolveType(parameter.type);
+                        String callbackParameterType = callbackTypeArguments.containsKey(
+                                parameter.type)
+                                ? callbackTypeArguments.get(parameter.type) : parameter.type;
+                        String resolved = resolver.resolveType(callbackParameterType);
                         if (resolved == null) { valid = false; break; }
                         callbackParams.add(new JavaParameterParser.ParameterInfo(
                                 resolved, parameter.name));
