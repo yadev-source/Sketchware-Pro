@@ -95,9 +95,10 @@ public final class JavaManagerBlocks {
 
             boolean callbackBlock = Boolean.TRUE.equals(
                     definition.get("javaCallbackBlock"));
-            if (callbackBlock) {
-                // Callback blocks are grouped under a dedicated class-local header.
+            if (callbackBlock && !callbackHeaderAdded) {
+                // Keep all callback constructor and method blocks under one header.
                 logicEditorActivity.a("Callback", titleBgColor);
+                callbackHeaderAdded = true;
             }
 
             String type = stringValue(definition.get("type"));
@@ -945,7 +946,6 @@ public final class JavaManagerBlocks {
                     .matcher(interfaceBody);
 
             ArrayList<HashMap<String, Object>> methodBlocks = new ArrayList<>();
-            StringBuilder callbackMethodsCode = new StringBuilder();
             int callbackMethodCount = 0;
             boolean valid = true;
             while (callbackMethod.find()) {
@@ -1010,9 +1010,6 @@ public final class JavaManagerBlocks {
                 methodBlock.put("javaCallbackMethod", methodName);
                 methodBlocks.add(methodBlock);
 
-                if (callbackMethodCount > 0) callbackMethodsCode.append("\n");
-                callbackMethodsCode.append("%")
-                        .append(callbackMethodCount + 2).append("$s");
                 callbackMethodCount++;
             }
             if (!valid || callbackMethodCount == 0) continue;
@@ -1057,7 +1054,7 @@ public final class JavaManagerBlocks {
 
             // One statement placeholder receives the separately generated callback
             // method blocks. Each method block has its own single body placeholder.
-            spec.append(" new ").append(interfaceName).append("() { %s");
+            spec.append(" new ").append(interfaceName).append("() { %s });");
             if (args.length() > 0) args.append(",\n        ");
             args.append("new ").append(classInfo.className).append(".")
                     .append(interfaceName).append("() {\n")
