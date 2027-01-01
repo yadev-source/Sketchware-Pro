@@ -1083,16 +1083,16 @@ public final class JavaManagerBlocks {
                     if (callbackIndex >= 0) {
                         String callbackName = callbackInterfaceNames.get(callbackIndex);
                         spec.append(" new ").append(callbackName).append("() { }");
-                        if (args.length() > 0) args.append(",\\n        ");
-                        args.append("new ").append(parameter.type).append("() {\\n")
-                                .append("            %").append(socket++).append("$s\\n")
+                        if (args.length() > 0) args.append(",\n        ");
+                        args.append("new ").append(parameter.type).append("() {\n")
+                                .append("            %").append(socket++).append("$s\n")
                                 .append("        }");
                         continue;
                     }
 
                     if (parameter.type.matches("(?:List|ArrayList)\\s*<.+>")) {
                         spec.append(" ").append(parameter.name).append(" %m.list");
-                        if (args.length() > 0) args.append(",\\n        ");
+                        if (args.length() > 0) args.append(",\n        ");
                         args.append("%").append(socket++).append("$s");
                         continue;
                     }
@@ -1105,7 +1105,7 @@ public final class JavaManagerBlocks {
                     }
                     spec.append(" ").append(parameter.name).append(" ")
                             .append(type.getParameterPlaceholder());
-                    if (args.length() > 0) args.append(",\\n        ");
+                    if (args.length() > 0) args.append(",\n        ");
                     args.append(type.formatArgument(socket++));
                 }
                 if (!valid) continue;
@@ -1114,7 +1114,7 @@ public final class JavaManagerBlocks {
                 StringBuilder code = new StringBuilder("%1$s = new ")
                         .append(classInfo.className).append("(");
                 if (args.length() > 0) {
-                    code.append("\\n        ").append(args).append("\\n");
+                    code.append("\n        ").append(args).append("\n");
                 }
                 code.append(");");
 
