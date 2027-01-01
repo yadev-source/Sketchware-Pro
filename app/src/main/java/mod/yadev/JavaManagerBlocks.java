@@ -986,7 +986,7 @@ public final class JavaManagerBlocks {
                 callbackSpec.append(")");
 
                 StringBuilder implementation = new StringBuilder()
-                        .append("            @Override\\n")
+                        .append("            @Override\n")
                         .append("            public ").append(methodReturn).append(" ")
                         .append(methodName).append("(");
                 for (int i = 0; i < callbackParams.size(); i++) {
@@ -994,8 +994,8 @@ public final class JavaManagerBlocks {
                     JavaParameterParser.ParameterInfo parameter = callbackParams.get(i);
                     implementation.append(parameter.type).append(" ").append(parameter.name);
                 }
-                implementation.append(") {\\n")
-                        .append("                %CALLBACK_SOCKET%\\n")
+                implementation.append(") {\n")
+                        .append("                %CALLBACK_SOCKET%\n")
                         .append("            }");
                 callbackImplementations.add(implementation.toString());
                 callbackMethodCount++;
@@ -1025,7 +1025,7 @@ public final class JavaManagerBlocks {
                 if (i == callbackParameterIndex) continue;
                 if (parameter.type.matches("(?:List|ArrayList)\\s*<.+>")) {
                     spec.append(" ").append(parameter.name).append(" %m.list");
-                    if (args.length() > 0) args.append(",\\n        ");
+                    if (args.length() > 0) args.append(",\n        ");
                     args.append("%").append(socket++).append("$s");
                     visibleSocketCount++;
                     continue;
@@ -1038,21 +1038,21 @@ public final class JavaManagerBlocks {
                 }
                 spec.append(" ").append(parameter.name).append(" ")
                         .append(type.getParameterPlaceholder());
-                if (args.length() > 0) args.append(",\\n        ");
+                if (args.length() > 0) args.append(",\n        ");
                 args.append(type.formatArgument(socket++));
                 visibleSocketCount++;
             }
             if (!valid) continue;
 
             spec.append(" ").append(callbackSpec);
-            if (args.length() > 0) args.append(",\\n        ");
+            if (args.length() > 0) args.append(",\n        ");
             args.append("new ").append(classInfo.className).append(".")
-                    .append(interfaceName).append("() {\\n");
+                    .append(interfaceName).append("() {\n");
             for (int i = 0; i < callbackImplementations.size(); i++) {
                 String callbackPlaceholder = "%" + (visibleSocketCount + 2 + i) + "$s";
-                if (i > 0) args.append("\\n");
+                if (i > 0) args.append("\n");
                 args.append(callbackImplementations.get(i).replace(
-                        "%CALLBACK_SOCKET%", callbackPlaceholder)).append("\\n");
+                        "%CALLBACK_SOCKET%", callbackPlaceholder)).append("\n");
             }
             args.append("        }");
 
