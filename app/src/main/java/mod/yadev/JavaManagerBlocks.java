@@ -1046,86 +1046,96 @@ public final class JavaManagerBlocks {
             }
             if (!valid || callbackMethodCount == 0) continue;
 
-            int callbackParameterIndex = -1;
+            // Collect every callback parameter in this constructor. A constructor
+            // may accept more than one nested callback interface (for example,
+            // OnSuccess and OnError); all of them must become callback sockets.
+            ArrayList<Integer> callbackParameterIndexes = new ArrayList<>();
+            ArrayList<String> callbackInterfaceNames = new ArrayList<>();
             for (int i = 0; i < allParameters.size(); i++) {
-                String type = allParameters.get(i).type;
-                String erasedType = type.replaceAll("\\s+", "");
-                int genericStart = erasedType.indexOf('<');
-                if (genericStart >= 0) erasedType = erasedType.substring(0, genericStart);
-                String packageType = classInfo.packageName.isEmpty()
-                        ? interfaceName : classInfo.packageName + "." + interfaceName;
-                if (erasedType.equals(interfaceName)
-                        || erasedType.equals(packageType)
-                        || erasedType.equals(classInfo.fullClassName + "." + interfaceName)) {
-                    callbackParameterIndex = i;
-                    break;
+                String type = allParameters.get(i).type.replaceAll("\\s+", "");
+                int genericStart = type.indexOf('<');
+                String erasedType = genericStart >= 0
+                        ? type.substring(0, genericStart) : type;
+                int separator = erasedType.lastIndexOf('.');
+                String simpleType = separator >= 0
+                        ? erasedType.substring(separator + 1) : erasedType;
+                if (hasNestedInterface(source, classInfo, simpleType)) {
+                    callbackParameterIndexes.add(i);
+                    callbackInterfaceNames.add(simpleType);
                 }
             }
-            if (callbackParameterIndex < 0) continue;
-
-            StringBuilder spec = new StringBuilder("new %m.")
-                    .append(classInfo.className);
-            StringBuilder args = new StringBuilder();
-            int socket = 2;
-            for (int i = 0; i < allParameters.size(); i++) {
-                JavaParameterParser.ParameterInfo parameter = allParameters.get(i);
-                if (i == callbackParameterIndex) continue;
-                if (parameter.type.matches("(?:List|ArrayList)\\s*<.+>")) {
-                    spec.append(" ").append(parameter.name).append(" %m.list");
-                    if (args.length() > 0) args.append(",\n        ");
-                    args.append("%").append(socket++).append("$s");
-                    continue;
-                }
-                JavaTypeInfo type = JavaTypeRegistry.forParameterType(parameter.type);
-                if (type == null) type = JavaTypeRegistry.forProjectParameterType(
-                        parameter.type, projectIndex);
-                if (type == null || type.getParameterPlaceholder() == null) {
-                    valid = false;
-                    break;
-                }
-                spec.append(" ").append(parameter.name).append(" ")
-                        .append(type.getParameterPlaceholder());
-                if (args.length() > 0) args.append(",\n        ");
-                args.append(type.formatArgument(socket++));
-            }
-            if (!valid) continue;
-
-            // One statement placeholder receives the separately generated callback
-            // method blocks. Each method block has its own single body placeholder.
-            spec.append(" new ").append(interfaceName).append("() { });");
-            if (args.length() > 0) args.append(",\n        ");
-            String callbackType = allParameters.get(callbackParameterIndex).type;
-            args.append("new ").append(callbackType).append("() {\n")
-                    .append("            %").append(socket).append("$s\n")
-                    .append("        }");
+            if (callbackParameterIndexes.isEmpty()
+                    || !callbackInterfaceNames.contains(interfaceName)) continue;
 
             String blockName = (BLOCK_PREFIX + "callback_new_"
-                    + classInfo.fullClassName + "_" + interfaceName)
+                    + classInfo.fullClassName + "_callbacks")
                     .replaceAll("[^A-Za-z0-9_]", "_");
-            if (addedNames.containsKey(blockName)) continue;
+            if (!addedNames.containsKey(blockName)) {
+                StringBuilder spec = new StringBuilder("new %m.")
+                        .append(classInfo.className);
+                StringBuilder args = new StringBuilder();
+                int socket = 2;
 
-            StringBuilder code = new StringBuilder("%1$s = new ")
-                    .append(classInfo.className).append("(");
-            if (args.length() > 0) {
-                code.append("\n        ").append(args).append("\n");
+                // Keep constructor argument order exactly as declared.
+                for (int i = 0; i < allParameters.size(); i++) {
+                    JavaParameterParser.ParameterInfo parameter = allParameters.get(i);
+                    int callbackIndex = callbackParameterIndexes.indexOf(i);
+                    if (callbackIndex >= 0) {
+                        String callbackName = callbackInterfaceNames.get(callbackIndex);
+                        spec.append(" new ").append(callbackName).append("() { }");
+                        if (args.length() > 0) args.append(",\\n        ");
+                        args.append("new ").append(parameter.type).append("() {\\n")
+                                .append("            %").append(socket++).append("$s\\n")
+                                .append("        }");
+                        continue;
+                    }
+
+                    if (parameter.type.matches("(?:List|ArrayList)\\s*<.+>")) {
+                        spec.append(" ").append(parameter.name).append(" %m.list");
+                        if (args.length() > 0) args.append(",\\n        ");
+                        args.append("%").append(socket++).append("$s");
+                        continue;
+                    }
+                    JavaTypeInfo type = JavaTypeRegistry.forParameterType(parameter.type);
+                    if (type == null) type = JavaTypeRegistry.forProjectParameterType(
+                            parameter.type, projectIndex);
+                    if (type == null || type.getParameterPlaceholder() == null) {
+                        valid = false;
+                        break;
+                    }
+                    spec.append(" ").append(parameter.name).append(" ")
+                            .append(type.getParameterPlaceholder());
+                    if (args.length() > 0) args.append(",\\n        ");
+                    args.append(type.formatArgument(socket++));
+                }
+                if (!valid) continue;
+
+                spec.append(";");
+                StringBuilder code = new StringBuilder("%1$s = new ")
+                        .append(classInfo.className).append("(");
+                if (args.length() > 0) {
+                    code.append("\\n        ").append(args).append("\\n");
+                }
+                code.append(");");
+
+                HashMap<String, Object> block = new HashMap<>();
+                block.put("name", blockName);
+                block.put("type", "c");
+                block.put("typeName", "");
+                block.put("spec", spec.toString());
+                block.put("code", code.toString());
+                block.put("javaClassName", classInfo.className);
+                block.put("javaFullClassName", classInfo.fullClassName);
+                block.put("javaCallbackBlock", true);
+                block.put("javaCallbackInterface", callbackInterfaceNames.toString());
+                block.put("javaCallbackMethod", "");
+                addedNames.put(blockName,
+                        classInfo.fullClassName + "#callback#"
+                                + callbackInterfaceNames.toString());
+                blocks.add(block);
             }
-            code.append(");");
 
-            HashMap<String, Object> block = new HashMap<>();
-            block.put("name", blockName);
-            block.put("type", "c");
-            block.put("typeName", "");
-            block.put("spec", spec.toString());
-            block.put("code", code.toString());
-            block.put("javaClassName", classInfo.className);
-            block.put("javaFullClassName", classInfo.fullClassName);
-            block.put("javaCallbackBlock", true);
-            block.put("javaCallbackInterface", interfaceName);
-            block.put("javaCallbackMethod", "");
-            addedNames.put(blockName,
-                    classInfo.fullClassName + "#callback#" + interfaceName);
-            blocks.add(block);
-
+            // Each interface contributes its own @Override statement block.
             for (HashMap<String, Object> methodBlock : methodBlocks) {
                 String methodBlockName = stringValue(methodBlock.get("name"));
                 if (!addedNames.containsKey(methodBlockName)) {
