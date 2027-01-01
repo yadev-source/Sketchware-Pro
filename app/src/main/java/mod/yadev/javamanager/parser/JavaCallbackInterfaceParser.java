@@ -19,7 +19,7 @@ public final class JavaCallbackInterfaceParser {
             + "(?:\\s*<([^>{}]*)>)?[^;{}]*\\{");
 
     private static final Pattern METHOD = Pattern.compile(
-            "(?m)(?:(?:public|protected|private|static|default|abstract|final)\\s+)*"
+            "(?m)((?:(?:public|protected|private|static|default|abstract|final)\\s+)*)"
             + "(?:<[^>{}]+>\\s*)?"
             + "([A-Za-z_$][\\w.$]*(?:\\s*<[^;{}()]+>)?(?:\\s*\\[\\])*)"
             + "\\s+([A-Za-z_$][\\w$]*)\\s*\\(([^;{}]*)\\)\\s*;");
@@ -75,18 +75,32 @@ public final class JavaCallbackInterfaceParser {
             ArrayList<CallbackMethod> methods = new ArrayList<>();
             Matcher methodMatcher = METHOD.matcher(body);
             while (methodMatcher.find()) {
+                String modifiers = methodMatcher.group(1);
+                if (hasModifier(modifiers, "default")
+                        || hasModifier(modifiers, "static")
+                        || hasModifier(modifiers, "private")) continue;
                 methods.add(new CallbackMethod(
-                        methodMatcher.group(1).replaceAll("\\s+", ""),
-                        methodMatcher.group(2),
-                        methodMatcher.group(3).trim()));
+                        methodMatcher.group(2).replaceAll("\\s+", ""),
+                        methodMatcher.group(3),
+                        methodMatcher.group(4).trim()));
             }
 
-            String qualifiedName = name;
+            String packageName = JavaSourceParser.getPackageName(source);
+            String qualifiedName = packageName.isEmpty()
+                    ? name : packageName + "." + name;
             result.add(new CallbackInterface(name, typeParameters, qualifiedName,
                     methods, open + 1, close));
             matcher.region(close + 1, clean.length());
         }
         return result;
+    }
+
+    private static boolean hasModifier(String modifiers, String expected) {
+        if (modifiers == null || modifiers.trim().isEmpty()) return false;
+        for (String modifier : modifiers.trim().split("\\s+")) {
+            if (expected.equals(modifier)) return true;
+        }
+        return false;
     }
 
     private static int matchingBrace(String source, int open) {
