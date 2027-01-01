@@ -32,6 +32,7 @@ import mod.yadev.javamanager.generator.JavaBlockGenerator;
 import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.parser.JavaSourceParser;
 import mod.yadev.javamanager.types.JavaTypeRegistry;
+import mod.yadev.javamanager.types.JavaTypeInfo;
 import mod.yadev.javamanager.resolver.JavaBlockDefinitionResolver;
 import mod.yadev.javamanager.resolver.JavaTypeResolver;
 import mod.yadev.javamanager.resolver.JavaProjectClassIndex;
@@ -90,6 +91,13 @@ public final class JavaManagerBlocks {
             if (!classKey.equals(currentClass)) {
                 currentClass = classKey;
                 logicEditorActivity.a(className, titleBgColor);
+            }
+
+            boolean callbackBlock = Boolean.TRUE.equals(
+                    definition.get("javaCallbackBlock"));
+            if (callbackBlock) {
+                // Callback blocks are grouped under a dedicated class-local header.
+                logicEditorActivity.a("Callback", titleBgColor);
             }
 
             String type = stringValue(definition.get("type"));
@@ -845,6 +853,10 @@ public final class JavaManagerBlocks {
                 blocks.add(definition);
             }
 
+            addJavaCallbackConstructorBlocks(
+                    source, classInfo, constructor, parameters,
+                    blocks, addedNames, projectIndex);
+
             // Expression variant: returns the constructed object and can be
             // nested inside another block's custom-object input socket.
             String expressionName = blockName + "_expression";
@@ -857,6 +869,144 @@ public final class JavaManagerBlocks {
                 blocks.add(expression);
             }
         }
+    }
+
+    /**
+     * Creates anonymous-inner-class constructor variants for constructor
+     * parameters whose type is a nested interface declared by the same class.
+     * Callback parameters are represented by one final statement socket.
+     */
+    private static void addJavaCallbackConstructorBlocks(
+            String source, JavaClassParser.ClassInfo classInfo,
+            JavaConstructorParser.ConstructorInfo constructor,
+            ArrayList<JavaParameterParser.ParameterInfo> parsedConstructorParameters,
+            ArrayList<HashMap<String, Object>> blocks,
+            Map<String, String> addedNames, JavaProjectClassIndex projectIndex) {
+        String clean = JavaSourceParser.maskAnnotations(
+                JavaSourceParser.maskCommentsAndLiterals(source));
+        String body = clean.substring(classInfo.bodyStart, classInfo.bodyEnd);
+        java.util.regex.Matcher interfaceMatcher = java.util.regex.Pattern.compile(
+                "\\b(?:public\\s+)?interface\\s+([A-Za-z_$][\\w$]*)"
+                + "\\s*\\{").matcher(body);
+
+        while (interfaceMatcher.find()) {
+            String interfaceName = interfaceMatcher.group(1);
+            int open = classInfo.bodyStart + interfaceMatcher.end() - 1;
+            int close = matchingBrace(clean, open);
+            if (close < 0 || close > classInfo.bodyEnd) continue;
+            String interfaceBody = clean.substring(open + 1, close);
+            java.util.regex.Matcher callbackMethod = java.util.regex.Pattern.compile(
+                    "\\b([A-Za-z_$][\\w.$<>\\[\\]]*)\\s+"
+                    + "([A-Za-z_$][\\w$]*)\\s*\\(([^)]*)\\)\\s*;")
+                    .matcher(interfaceBody);
+            if (!callbackMethod.find()) continue;
+
+            String methodReturn = callbackMethod.group(1).trim();
+            String methodName = callbackMethod.group(2).trim();
+            String methodParamsText = callbackMethod.group(3).trim();
+            ArrayList<JavaParameterParser.ParameterInfo> callbackParams =
+                    new ArrayList<>();
+            JavaTypeResolver resolver = JavaTypeResolver.fromSource(
+                    source, classInfo.packageName, classInfo.className, projectIndex);
+            boolean valid = true;
+            if (!methodParamsText.isEmpty()) {
+                for (String raw : JavaParameterParser.split(methodParamsText)) {
+                    JavaParameterParser.ParameterInfo parameter =
+                            JavaParameterParser.parse(raw);
+                    if (parameter == null) { valid = false; break; }
+                    String resolved = resolver.resolveType(parameter.type);
+                    if (resolved == null) { valid = false; break; }
+                    callbackParams.add(new JavaParameterParser.ParameterInfo(
+                            resolved, parameter.name));
+                }
+            }
+            if (!valid || !"void".equals(methodReturn)) continue;
+
+            int callbackParameterIndex = -1;
+            ArrayList<JavaParameterParser.ParameterInfo> allParameters =
+                    new ArrayList<>(parsedConstructorParameters);
+            for (int i = 0; i < allParameters.size(); i++) {
+                String type = allParameters.get(i).type;
+                if (type.equals(interfaceName)
+                        || type.equals(classInfo.fullClassName + "." + interfaceName)) {
+                    callbackParameterIndex = i;
+                    break;
+                }
+            }
+            if (callbackParameterIndex < 0) continue;
+
+            StringBuilder spec = new StringBuilder("new %m.")
+                    .append(classInfo.className);
+            StringBuilder args = new StringBuilder();
+            int socket = 2;
+            int visibleSocketCount = 0;
+            for (int i = 0; i < allParameters.size(); i++) {
+                JavaParameterParser.ParameterInfo parameter = allParameters.get(i);
+                if (i == callbackParameterIndex) continue;
+                JavaTypeInfo type = JavaTypeRegistry.forParameterType(parameter.type);
+                if (type == null) type = JavaTypeRegistry.forProjectParameterType(
+                        parameter.type, projectIndex);
+                if (type == null || type.getParameterPlaceholder() == null) {
+                    valid = false; break;
+                }
+                spec.append(" ").append(parameter.name).append(" ")
+                        .append(type.getParameterPlaceholder());
+                if (args.length() > 0) args.append(", ");
+                args.append(type.formatArgument(socket++));
+                visibleSocketCount++;
+            }
+            if (!valid) continue;
+
+            int callbackSocket = visibleSocketCount + 2;
+            String callbackPlaceholder = "%" + callbackSocket + "$s";
+            spec.append(" (");
+            for (int i = 0; i < callbackParams.size(); i++) {
+                if (i > 0) spec.append(" ");
+                JavaParameterParser.ParameterInfo parameter = callbackParams.get(i);
+                spec.append(parameter.type).append(" ").append(parameter.name);
+            }
+            spec.append(")");
+
+            if (args.length() > 0) args.append(", ");
+            args.append("new ").append(classInfo.className).append(".")
+                    .append(interfaceName).append("() { @Override public ")
+                    .append(methodReturn).append(" ").append(methodName).append("(");
+            for (int i = 0; i < callbackParams.size(); i++) {
+                if (i > 0) args.append(", ");
+                JavaParameterParser.ParameterInfo parameter = callbackParams.get(i);
+                args.append(parameter.type).append(" ").append(parameter.name);
+            }
+            args.append(") { ").append(callbackPlaceholder).append(" } }");
+
+            String blockName = (BLOCK_PREFIX + "callback_new_" + classInfo.fullClassName
+                    + "_" + interfaceName).replaceAll("[^A-Za-z0-9_]", "_");
+            if (addedNames.containsKey(blockName)) continue;
+            StringBuilder code = new StringBuilder("%1$s = new ")
+                    .append(classInfo.className).append("(").append(args).append(");");
+            HashMap<String, Object> block = new HashMap<>();
+            block.put("name", blockName);
+            block.put("type", "c");
+            block.put("typeName", "");
+            block.put("spec", spec.toString());
+            block.put("code", code.toString());
+            block.put("javaClassName", classInfo.className);
+            block.put("javaFullClassName", classInfo.fullClassName);
+            block.put("javaCallbackBlock", true);
+            block.put("javaCallbackInterface", interfaceName);
+            block.put("javaCallbackMethod", methodName);
+            addedNames.put(blockName, classInfo.fullClassName + "#callback#" + interfaceName);
+            blocks.add(block);
+        }
+    }
+
+    private static int matchingBrace(String source, int open) {
+        int depth = 0;
+        for (int i = open; i < source.length(); i++) {
+            char c = source.charAt(i);
+            if (c == '{') depth++;
+            else if (c == '}' && --depth == 0) return i;
+        }
+        return -1;
     }
 
     private static String joinConstructorSignature(ArrayList<String> values) {
