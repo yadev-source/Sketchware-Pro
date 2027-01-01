@@ -81,6 +81,7 @@ public final class JavaManagerBlocks {
         if (scId == null || scId.isEmpty()) scId = getCurrentProjectId();
         ArrayList<HashMap<String, Object>> definitions = getDefinitions(scId);
         String currentClass = null;
+        boolean callbackHeaderAdded = false;
 
         for (HashMap<String, Object> definition : definitions) {
             String className = stringValue(definition.get("javaClassName"));
