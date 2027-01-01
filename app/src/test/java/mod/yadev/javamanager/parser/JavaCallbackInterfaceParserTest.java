@@ -17,6 +17,7 @@ public class JavaCallbackInterfaceParserTest {
                 + "  void onStart();\n"
                 + "  void onProgress(int percent);\n"
                 + "  void onComplete(String path);\n"
+                + "  static void utility();\n"
                 + "}\n";
 
         ArrayList<JavaCallbackInterfaceParser.CallbackInterface> parsed =
