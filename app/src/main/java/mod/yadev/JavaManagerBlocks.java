@@ -857,8 +857,11 @@ public final class JavaManagerBlocks {
                 blocks.add(definition);
             }
 
+            // Callback generation is independent from ordinary constructor
+            // generation: generic List<T> parameters are valid callback inputs
+            // even when the scalar constructor generator cannot represent them.
             addJavaCallbackConstructorBlocks(
-                    source, classInfo, constructor, parameters,
+                    source, classInfo, constructor,
                     blocks, addedNames, projectIndex);
 
             // Expression variant: returns the constructed object and can be
@@ -893,12 +896,36 @@ public final class JavaManagerBlocks {
     private static void addJavaCallbackConstructorBlocks(
             String source, JavaClassParser.ClassInfo classInfo,
             JavaConstructorParser.ConstructorInfo constructor,
-            ArrayList<JavaParameterParser.ParameterInfo> parsedConstructorParameters,
             ArrayList<HashMap<String, Object>> blocks,
             Map<String, String> addedNames, JavaProjectClassIndex projectIndex) {
         String clean = JavaSourceParser.maskAnnotations(
                 JavaSourceParser.maskCommentsAndLiterals(source));
         String body = clean.substring(classInfo.bodyStart, classInfo.bodyEnd);
+        JavaTypeResolver resolver = JavaTypeResolver.fromSource(
+                source, classInfo.packageName, classInfo.className, projectIndex);
+        ArrayList<JavaParameterParser.ParameterInfo> parsedConstructorParameters =
+                new ArrayList<>();
+        if (!constructor.parametersText.isEmpty()) {
+            for (String raw : JavaParameterParser.split(constructor.parametersText)) {
+                JavaParameterParser.ParameterInfo parameter =
+                        JavaParameterParser.parse(raw);
+                if (parameter == null) return;
+                String resolved = resolver.resolveType(parameter.type);
+                if (resolved == null && hasNestedInterface(
+                        source, classInfo, parameter.type)) {
+                    resolved = classInfo.fullClassName + "." + parameter.type;
+                }
+                // Keep generic collection parameters intact; they are represented
+                // by Sketchware's native List dropdown, not a scalar Java socket.
+                if (resolved == null && parameter.type.matches(
+                        "(?:java\\.util\\.)?(?:List|ArrayList)\\s*<.+>")) {
+                    resolved = parameter.type.replace("java.util.", "");
+                }
+                if (resolved == null) return;
+                parsedConstructorParameters.add(
+                        new JavaParameterParser.ParameterInfo(resolved, parameter.name));
+            }
+        }
         java.util.regex.Matcher interfaceMatcher = java.util.regex.Pattern.compile(
                 "\\b(?:public\\s+)?interface\\s+([A-Za-z_$][\\w$]*)"
                 + "\\s*\\{").matcher(body);
@@ -957,6 +984,13 @@ public final class JavaManagerBlocks {
             for (int i = 0; i < allParameters.size(); i++) {
                 JavaParameterParser.ParameterInfo parameter = allParameters.get(i);
                 if (i == callbackParameterIndex) continue;
+                if (parameter.type.matches("(?:List|ArrayList)\\s*<.+>")) {
+                    spec.append(" ").append(parameter.name).append(" %m.list");
+                    if (args.length() > 0) args.append(", ");
+                    args.append("%").append(socket++).append("$s");
+                    visibleSocketCount++;
+                    continue;
+                }
                 JavaTypeInfo type = JavaTypeRegistry.forParameterType(parameter.type);
                 if (type == null) type = JavaTypeRegistry.forProjectParameterType(
                         parameter.type, projectIndex);
