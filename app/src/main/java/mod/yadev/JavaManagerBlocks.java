@@ -947,8 +947,6 @@ public final class JavaManagerBlocks {
             String methodParamsText = callbackMethod.group(3).trim();
             ArrayList<JavaParameterParser.ParameterInfo> callbackParams =
                     new ArrayList<>();
-            JavaTypeResolver resolver = JavaTypeResolver.fromSource(
-                    source, classInfo.packageName, classInfo.className, projectIndex);
             boolean valid = true;
             if (!methodParamsText.isEmpty()) {
                 for (String raw : JavaParameterParser.split(methodParamsText)) {
