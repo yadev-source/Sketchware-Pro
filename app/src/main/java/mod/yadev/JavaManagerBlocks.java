@@ -825,6 +825,10 @@ public final class JavaManagerBlocks {
                             JavaParameterParser.parse(raw);
                     if (parameter == null) { supported = false; break; }
                     String resolved = resolver.resolveType(parameter.type);
+                    if (resolved == null && hasNestedInterface(
+                            source, classInfo, parameter.type)) {
+                        resolved = classInfo.fullClassName + "." + parameter.type;
+                    }
                     if (resolved == null) { supported = false; break; }
                     parameters.add(new JavaParameterParser.ParameterInfo(
                             resolved, parameter.name));
@@ -869,6 +873,16 @@ public final class JavaManagerBlocks {
                 blocks.add(expression);
             }
         }
+    }
+
+    private static boolean hasNestedInterface(
+            String source, JavaClassParser.ClassInfo classInfo, String interfaceName) {
+        String clean = JavaSourceParser.maskAnnotations(
+                JavaSourceParser.maskCommentsAndLiterals(source));
+        String body = clean.substring(classInfo.bodyStart, classInfo.bodyEnd);
+        return java.util.regex.Pattern.compile(
+                "\\binterface\\s+" + java.util.regex.Pattern.quote(interfaceName)
+                + "\\b").matcher(body).find();
     }
 
     /**
