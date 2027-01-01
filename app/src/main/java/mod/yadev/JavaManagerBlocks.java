@@ -1033,7 +1033,7 @@ public final class JavaManagerBlocks {
                 methodBlock.put("type", "c");
                 methodBlock.put("typeName", "");
                 methodBlock.put("spec", "@Override " + methodName
-                        + "(" + parameterLabel + ") %s");
+                        + "(" + parameterLabel + ")");
                 methodBlock.put("code", methodCode.toString());
                 methodBlock.put("javaClassName", classInfo.className);
                 methodBlock.put("javaFullClassName", classInfo.fullClassName);
@@ -1092,7 +1092,7 @@ public final class JavaManagerBlocks {
 
             // One statement placeholder receives the separately generated callback
             // method blocks. Each method block has its own single body placeholder.
-            spec.append(" new ").append(interfaceName).append("() { %s });");
+            spec.append(" new ").append(interfaceName).append("() { });");
             if (args.length() > 0) args.append(",\n        ");
             String callbackType = allParameters.get(callbackParameterIndex).type;
             args.append("new ").append(callbackType).append("() {\n")
