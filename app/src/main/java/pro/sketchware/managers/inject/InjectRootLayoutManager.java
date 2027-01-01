@@ -26,7 +26,8 @@ public class InjectRootLayoutManager {
         Map<String, String> attrs = new LinkedHashMap<>();
         attrs.put("android:layout_width", "match_parent");
         attrs.put("android:layout_height", "match_parent");
-        return new Root("androidx.constraintlayout.widget.ConstraintLayout", attrs);
+        attrs.put("android:orientation", "vertical");
+        return new Root("LinearLayout", attrs);
     }
 
     public static Root toRoot(Pair<String, Map<String, String>> root) {
