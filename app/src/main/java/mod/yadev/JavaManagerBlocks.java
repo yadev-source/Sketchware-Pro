@@ -991,7 +991,7 @@ public final class JavaManagerBlocks {
                 if (i == callbackParameterIndex) continue;
                 if (parameter.type.matches("(?:List|ArrayList)\\s*<.+>")) {
                     spec.append(" ").append(parameter.name).append(" %m.list");
-                    if (args.length() > 0) args.append(",\\n        ");
+                    if (args.length() > 0) args.append(",\n        ");
                     args.append("%").append(socket++).append("$s");
                     visibleSocketCount++;
                     continue;
@@ -1004,7 +1004,7 @@ public final class JavaManagerBlocks {
                 }
                 spec.append(" ").append(parameter.name).append(" ")
                         .append(type.getParameterPlaceholder());
-                if (args.length() > 0) args.append(",\\n        ");
+                if (args.length() > 0) args.append(",\n        ");
                 args.append(type.formatArgument(socket++));
                 visibleSocketCount++;
             }
@@ -1020,10 +1020,10 @@ public final class JavaManagerBlocks {
             }
             spec.append(")");
 
-            if (args.length() > 0) args.append(",\\n        ");
+            if (args.length() > 0) args.append(",\n        ");
             args.append("new ").append(classInfo.className).append(".")
-                    .append(interfaceName).append("() {\\n")
-                    .append("            @Override\\n")
+                    .append(interfaceName).append("() {\n")
+                    .append("            @Override\n")
                     .append("            public ").append(methodReturn).append(" ")
                     .append(methodName).append("(");
             for (int i = 0; i < callbackParams.size(); i++) {
@@ -1031,9 +1031,9 @@ public final class JavaManagerBlocks {
                 JavaParameterParser.ParameterInfo parameter = callbackParams.get(i);
                 args.append(parameter.type).append(" ").append(parameter.name);
             }
-            args.append(") {\\n")
-                    .append("                ").append(callbackPlaceholder).append("\\n")
-                    .append("            }\\n")
+            args.append(") {\n")
+                    .append("                ").append(callbackPlaceholder).append("\n")
+                    .append("            }\n")
                     .append("        }");
 
             String blockName = (BLOCK_PREFIX + "callback_new_" + classInfo.fullClassName
@@ -1042,7 +1042,7 @@ public final class JavaManagerBlocks {
             StringBuilder code = new StringBuilder("%1$s = new ")
                     .append(classInfo.className).append("(");
             if (args.length() > 0) {
-                code.append("\\n        ").append(args).append("\\n");
+                code.append("\n        ").append(args).append("\n");
             }
             code.append(");");
             HashMap<String, Object> block = new HashMap<>();
