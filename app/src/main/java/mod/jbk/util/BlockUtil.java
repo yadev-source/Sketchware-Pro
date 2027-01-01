@@ -60,18 +60,18 @@ public class BlockUtil {
 
                 String projectType = getQualifiedMenuType(menuType);
                 if (projectType != null) {
-                    if (projectType.equals(menuType)) {
+                    if (projectType.equals(menuType) || isEncodedQualifiedMenuType(menuType)) {
                         // Java Manager method sockets carry only the FQN:
                         // "%m.sample.Animal".
                         String simpleName =
                                 projectType.substring(projectType.lastIndexOf('.') + 1);
-                        yield new Rs(context, id, simpleName, "v", projectType, opCode);
+                        yield new Rs(context, id, simpleName, "v", encodeQualifiedMenuType(projectType), opCode);
                     }
 
                     // More Block declarations append the parameter name:
                     // "%m.sample.Animal.animal". Split only the final segment.
                     String variableName = menuType.substring(menuType.lastIndexOf('.') + 1);
-                    yield new Rs(context, id, variableName, "v", projectType, opCode);
+                    yield new Rs(context, id, variableName, "v", encodeQualifiedMenuType(projectType), opCode);
                 }
 
                 String specLast = spec.substring(spec.lastIndexOf(".") + 1);
@@ -82,9 +82,31 @@ public class BlockUtil {
         };
     }
 
+    /**
+     * Encodes a project FQN for a native %m socket. Ts truncates menu names at
+     * the first dot, so "com.example.Animal" otherwise arrives as only "com".
+     * Tilde is not valid in Java identifiers and survives the menu parser.
+     */
+    public static String encodeQualifiedMenuType(String fullName) {
+        return isQualifiedTypeName(fullName) ? fullName.replace('.', '~') : null;
+    }
+
+    public static boolean isEncodedQualifiedMenuType(String menuType) {
+        return menuType != null && menuType.indexOf('~') > 0
+                && isQualifiedTypeName(menuType.replace('~', '.'));
+    }
+
+    public static String decodeQualifiedMenuType(String menuType) {
+        return isEncodedQualifiedMenuType(menuType)
+                ? menuType.replace('~', '.') : null;
+    }
+
     public static String getQualifiedMenuType(String menuType) {
-        if (isQualifiedTypeName(menuType)) return menuType;
         if (menuType == null) return null;
+        if (isQualifiedTypeName(menuType)) return menuType;
+
+        String decoded = decodeQualifiedMenuType(menuType);
+        if (decoded != null) return decoded;
 
         int lastSeparator = menuType.lastIndexOf('.');
         if (lastSeparator <= 0 || lastSeparator == menuType.length() - 1) return null;

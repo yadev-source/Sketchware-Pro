@@ -27,6 +27,7 @@ import mod.hey.studios.editor.view.IdGenerator;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import mod.hilal.saif.activities.tools.ConfigActivity;
 import mod.hilal.saif.blocks.BlocksHandler;
+import mod.jbk.util.BlockUtil;
 import mod.yadev.JavaManagerBlocks;
 import mod.yadev.javamanager.parser.JavaFieldDeclarationParser;
 import mod.yadev.javamanager.resolver.JavaTypeResolver;
@@ -208,6 +209,8 @@ public class ExtraPaletteBlock {
         ArrayList<String> customVariables2 = jC.a(sc_id).e(javaName, 6);
         JavaTypeResolver projectTypeResolver =
                 JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
+        JavaManagerBlocks.populateNumericFieldVariableBlocks(
+                logicEditor, sc_id, customVariables2, getTitleBgColor());
         for (int i = 0; i < customVariables2.size(); i++) {
             if (i == 0) logicEditor.a("Custom Variable", getTitleBgColor());
 
@@ -257,6 +260,22 @@ public class ExtraPaletteBlock {
         String resolvedType = projectTypeResolver == null
                 ? null : projectTypeResolver.resolveType(declaredType);
         String typeName = resolvedType == null ? declaredType : resolvedType;
+
+        // Keep project FQNs intact in the native menu socket metadata.
+        // The native parser truncates raw dotted menu names at the first dot,
+        // so encode project types exactly as JavaManager method sockets do.
+        if (projectTypeResolver != null
+                && resolvedType != null
+                && projectTypeResolver.isProjectType(resolvedType)) {
+            int separator = resolvedType.lastIndexOf('.');
+            String simpleType = separator >= 0
+                    ? resolvedType.substring(separator + 1) : resolvedType;
+            boolean uniqueSimpleType = projectTypeResolver.getProjectClasses().stream()
+                    .filter(entry -> entry.simpleName.equals(simpleType))
+                    .count() == 1;
+            typeName = uniqueSimpleType
+                    ? simpleType : BlockUtil.encodeQualifiedMenuType(resolvedType);
+        }
 
         String blockType = switch (typeName) {
             case "boolean", "Boolean" -> "b";
@@ -425,6 +444,9 @@ public class ExtraPaletteBlock {
                 extraBlocks.isListUsed(2),
                 extraBlocks.isListUsed(3)
         );
+        // Add operations generated for Java fields such as ArrayList<GameCharacter>.
+        JavaManagerBlocks.populateListPalette(
+                logicEditor, getTitleBgColor());
     }
 
     public void setBlock(int paletteId, int paletteColor) {

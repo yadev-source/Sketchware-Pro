@@ -80,6 +80,50 @@ public final class JavaFieldDeclarationParser {
                 : Collections.unmodifiableList(result);
     }
 
+    /**
+     * Extracts field declarations from the top-level class body of a Java source.
+     * This also sees ordinary fields written directly in MainActivity.java.
+     */
+    public static List<FieldInfo> parseSourceFields(String source) {
+        if (source == null || source.trim().isEmpty()) return Collections.emptyList();
+
+        String code = JavaSourceParser.maskAnnotations(
+                JavaSourceParser.maskCommentsAndLiterals(source));
+        ArrayList<FieldInfo> result = new ArrayList<>();
+        int depth = 0;
+        int classBodyDepth = -1;
+        int statementStart = -1;
+
+        for (int i = 0; i < code.length(); i++) {
+            char c = code.charAt(i);
+            if (c == '{') {
+                if (depth == 0 && classBodyDepth < 0) {
+                    classBodyDepth = 1;
+                    statementStart = i + 1;
+                } else if (classBodyDepth > 0 && depth == classBodyDepth) {
+                    String prefix = statementStart >= 0
+                            ? code.substring(statementStart, i) : "";
+                    if (prefix.indexOf('=') < 0) statementStart = i + 1;
+                }
+                depth++;
+            } else if (c == '}') {
+                if (classBodyDepth > 0 && depth == classBodyDepth + 1) {
+                    String prefix = statementStart >= 0
+                            ? code.substring(statementStart, i) : "";
+                    if (prefix.indexOf('=') < 0) statementStart = i + 1;
+                }
+                depth--;
+                if (depth <= 0 && classBodyDepth > 0) break;
+            } else if (c == ';' && classBodyDepth > 0 && depth == classBodyDepth) {
+                if (statementStart >= 0 && statementStart < i) {
+                    result.addAll(parse(code.substring(statementStart, i + 1)));
+                }
+                statementStart = i + 1;
+            }
+        }
+        return Collections.unmodifiableList(result);
+    }
+
     private static String stripModifiers(String value) {
         String result = value;
         while (true) {

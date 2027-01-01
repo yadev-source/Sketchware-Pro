@@ -87,30 +87,51 @@ public class DefaultExtraMenuBean {
             }
         }
 
-        // Custom project classes are stored as raw Java field declarations (ID 6).
-        // Resolve their declared type against the current file's imports/package
-        // and the project's class index before offering them in an FQN menu socket.
+        // Resolve both simple native menu names (Animal) and encoded FQNs
+        // (used only when project classes share a simple name).
+        JavaTypeResolver projectTypeResolver =
+                JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
         String projectMenuType = BlockUtil.getQualifiedMenuType(menuName);
-        if (projectMenuType != null) {
-            JavaTypeResolver projectTypeResolver =
-                    JavaManagerBlocks.createProjectTypeResolver(sc_id, javaName);
-            if (projectTypeResolver != null) {
-                ArrayList<String> customDeclarations = new ArrayList<>();
-                customDeclarations.addAll(projectDataManager.e(javaName, 5));
-                customDeclarations.addAll(projectDataManager.e(javaName, 6));
+        if (projectMenuType == null && projectTypeResolver != null) {
+            String resolvedMenuType = projectTypeResolver.resolveType(menuName);
+            if (resolvedMenuType != null
+                    && projectTypeResolver.isProjectType(resolvedMenuType)) {
+                projectMenuType = resolvedMenuType;
+            }
+        }
+        if (projectMenuType != null && projectTypeResolver != null) {
+            // Include regular Java fields from the active source file. These
+            // declarations may not exist in Sketchware's custom-variable tables.
+            String activeSource = JavaManagerBlocks.readProjectJavaSource(sc_id, javaName);
+            for (JavaFieldDeclarationParser.FieldInfo field
+                    : JavaFieldDeclarationParser.parseSourceFields(activeSource)) {
+                String resolvedType = projectTypeResolver.resolveType(field.type);
+                if (resolvedType != null
+                        && projectTypeResolver.isProjectType(resolvedType)
+                        && projectTypeResolver.isAssignableTo(resolvedType, projectMenuType)
+                        && !menus.contains(field.name)) {
+                    menus.add(field.name);
+                }
+            }
 
-                for (String declaration : customDeclarations) {
-                    for (JavaFieldDeclarationParser.FieldInfo field
-                            : JavaFieldDeclarationParser.parse(declaration)) {
-                        String resolvedType = projectTypeResolver.resolveType(field.type);
-                        if (resolvedType != null
-                                && projectTypeResolver.isProjectType(resolvedType)
-                                && projectTypeResolver.isAssignableTo(
-                                        resolvedType, projectMenuType)
-                                && !menus.contains(field.name)) {
-                            title = "Select a " + projectMenuType + " Variable";
-                            menus.add(field.name);
-                        }
+            String simpleProjectType = projectMenuType.substring(
+                    projectMenuType.lastIndexOf('.') + 1);
+            title = "Select a " + simpleProjectType + " Variable";
+
+            ArrayList<String> customDeclarations = new ArrayList<>();
+            customDeclarations.addAll(projectDataManager.e(javaName, 5));
+            customDeclarations.addAll(projectDataManager.e(javaName, 6));
+
+            for (String declaration : customDeclarations) {
+                for (JavaFieldDeclarationParser.FieldInfo field
+                        : JavaFieldDeclarationParser.parse(declaration)) {
+                    String resolvedType = projectTypeResolver.resolveType(field.type);
+                    if (resolvedType != null
+                            && projectTypeResolver.isProjectType(resolvedType)
+                            && projectTypeResolver.isAssignableTo(
+                                    resolvedType, projectMenuType)
+                            && !menus.contains(field.name)) {
+                        menus.add(field.name);
                     }
                 }
             }

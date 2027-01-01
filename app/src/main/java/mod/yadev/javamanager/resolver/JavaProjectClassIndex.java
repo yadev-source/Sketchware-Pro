@@ -11,6 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import mod.yadev.javamanager.parser.JavaClassParser;
+import mod.yadev.javamanager.parser.JavaCallbackInterfaceParser;
 import mod.yadev.javamanager.parser.JavaParameterParser;
 import mod.yadev.javamanager.parser.JavaSourceParser;
 
@@ -44,6 +45,11 @@ public final class JavaProjectClassIndex {
     // Direct superclass and interface edges only; dependencies also contains
     // ordinary field/method references and must not be used for assignability.
     private final Map<String, Set<String>> supertypes = new HashMap<>();
+    private final Map<String, List<JavaCallbackInterfaceParser.CallbackInterface>>
+            callbacksByFullName = new HashMap<>();
+    private final Map<String, List<JavaCallbackInterfaceParser.CallbackInterface>>
+            callbacksBySimpleName = new HashMap<>();
+    private final Map<String, String> callbackSourcePaths = new HashMap<>();
 
     public void addClass(String packageName, String simpleName,
             String fullName, String sourcePath) {
@@ -66,6 +72,51 @@ public final class JavaProjectClassIndex {
             addClass(declaration.packageName, declaration.simpleName,
                     declaration.fullName, sourcePath);
         }
+
+        // Index callback declarations from every project source, not only the
+        // source file that declares the method consuming the callback.
+        for (JavaCallbackInterfaceParser.CallbackInterface callback
+                : JavaCallbackInterfaceParser.parse(source)) {
+            String fullName = callback.qualifiedName;
+            List<JavaCallbackInterfaceParser.CallbackInterface> fullMatches =
+                    callbacksByFullName.get(fullName);
+            if (fullMatches == null) {
+                fullMatches = new ArrayList<>();
+                callbacksByFullName.put(fullName, fullMatches);
+            }
+            fullMatches.add(callback);
+
+            List<JavaCallbackInterfaceParser.CallbackInterface> simpleMatches =
+                    callbacksBySimpleName.get(callback.name);
+            if (simpleMatches == null) {
+                simpleMatches = new ArrayList<>();
+                callbacksBySimpleName.put(callback.name, simpleMatches);
+            }
+            simpleMatches.add(callback);
+            callbackSourcePaths.put(fullName, safe(sourcePath));
+        }
+    }
+
+    public List<JavaCallbackInterfaceParser.CallbackInterface> findCallbacksByFullName(
+            String fullName) {
+        List<JavaCallbackInterfaceParser.CallbackInterface> values =
+                callbacksByFullName.get(fullName);
+        return values == null
+                ? Collections.<JavaCallbackInterfaceParser.CallbackInterface>emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(values));
+    }
+
+    public List<JavaCallbackInterfaceParser.CallbackInterface> findCallbacksBySimpleName(
+            String simpleName) {
+        List<JavaCallbackInterfaceParser.CallbackInterface> values =
+                callbacksBySimpleName.get(simpleName);
+        return values == null
+                ? Collections.<JavaCallbackInterfaceParser.CallbackInterface>emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(values));
+    }
+
+    public String getCallbackSourcePath(String fullName) {
+        return callbackSourcePaths.get(fullName);
     }
 
     /**

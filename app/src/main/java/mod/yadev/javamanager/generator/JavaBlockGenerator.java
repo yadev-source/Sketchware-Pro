@@ -14,9 +14,9 @@ import mod.yadev.javamanager.resolver.JavaProjectClassIndex;
 /**
  * Converts parsed Java method metadata into a Sketchware block definition.
  *
- * This class owns block presentation and generated Java call formatting.
- * Source discovery, parsing, cache management and collision resolution remain
- * responsibilities of JavaManagerBlocks.
+ * Instance methods receive an explicit project-object receiver socket. This
+ * makes generated blocks operate on the selected field instead of constructing
+ * a new object for every call.
  */
 public final class JavaBlockGenerator {
 
@@ -24,17 +24,6 @@ public final class JavaBlockGenerator {
 
     private JavaBlockGenerator() {}
 
-    /**
-     * Generates a block definition, or null when the method cannot be represented.
-     *
-     * @param className simple Java class name used in the palette label
-     * @param fullClassName fully-qualified Java class name used in generated code
-     * @param method parsed immutable method metadata
-     * @param canCreateDefaultInstance whether a no-argument constructor is available
-     * @param canCreateContextInstance whether a Context constructor is available
-     * @param blockName resolved unique block identifier
-     * @param signature method signature used for stable metadata
-     */
     public static HashMap<String, Object> generate(
             String className,
             String fullClassName,
@@ -64,16 +53,24 @@ public final class JavaBlockGenerator {
         }
 
         boolean isStatic = method.isStatic();
-        if (!isStatic && !canCreateDefaultInstance && !canCreateContextInstance) {
-            return null;
-        }
-
         ArrayList<String> specParts = new ArrayList<>();
         ArrayList<String> codeArgs = new ArrayList<>();
-        List<JavaParameterParser.ParameterInfo> parameters = method.getParameters();
+        int socketIndex = 1;
 
-        for (int parameterIndex = 0; parameterIndex < parameters.size(); parameterIndex++) {
-            JavaParameterParser.ParameterInfo parameter = parameters.get(parameterIndex);
+        if (!isStatic) {
+            JavaTypeInfo receiverType =
+                    JavaTypeRegistry.forProjectParameterType(fullClassName, projectIndex);
+            if (receiverType == null) return null;
+
+            // Native menu sockets compare their class metadata exactly.
+            // Use the unique simple project type here; the generator retains
+            // the full class name separately for Java source generation.
+            specParts.add("this %m." + nativeProjectMenuType(fullClassName, projectIndex));
+            codeArgs.add(receiverType.formatArgument(socketIndex++));
+        }
+
+        List<JavaParameterParser.ParameterInfo> parameters = method.getParameters();
+        for (JavaParameterParser.ParameterInfo parameter : parameters) {
             if (parameter == null) return null;
 
             // Context is supplied by the generated Activity, not exposed as a socket.
@@ -90,28 +87,25 @@ public final class JavaBlockGenerator {
             }
             if (parameterType == null) return null;
 
-            // Keep the menu name exactly equal to the project FQN.
-            // Rs creates the menu socket from the entire suffix after "%m.".
-            specParts.add(parameter.name + " "
-                    + parameterType.getParameterPlaceholder());
-            // Keep the original Java parameter index because Context parameters
-            // are hidden from the block but still occupy a Java call position.
-            codeArgs.add(parameterType.formatArgument(parameterIndex + 1));
+            String parameterPlaceholder = parameterType.getParameterPlaceholder();
+            if (projectIndex != null
+                    && projectIndex.containsFullName(parameterType.getJavaType())) {
+                parameterPlaceholder = "%m."
+                        + nativeProjectMenuType(parameterType.getJavaType(), projectIndex);
+            }
+            specParts.add(parameter.name + " " + parameterPlaceholder);
+            codeArgs.add(parameterType.formatArgument(socketIndex++));
         }
 
-        JavaTypeInfo returnTypeInfo = JavaTypeRegistry.forReturnType(method.getReturnType());
+        JavaTypeInfo returnTypeInfo =
+                JavaTypeRegistry.forReturnType(method.getReturnType());
         if (returnTypeInfo == null || returnTypeInfo.getBlockType() == null) return null;
 
         StringBuilder spec = new StringBuilder(className)
                 .append(".").append(method.getMethodName());
         for (String part : specParts) spec.append(" ").append(part);
 
-        String receiver = isStatic
-                ? fullClassName
-                : (canCreateContextInstance
-                        ? "new " + fullClassName + "(getApplicationContext())"
-                        : "new " + fullClassName + "()");
-
+        String receiver = isStatic ? fullClassName : codeArgs.remove(0);
         String code = receiver + "." + method.getMethodName()
                 + "(" + join(codeArgs, ", ") + ")";
         if (" ".equals(returnTypeInfo.getBlockType())) code += ";";
@@ -131,6 +125,18 @@ public final class JavaBlockGenerator {
         definition.put("javaSignature", legacySignature);
         definition.put("javaCanonicalSignature", signature.getCanonicalKey());
         return definition;
+    }
+
+    private static String nativeProjectMenuType(
+            String fullClassName, JavaProjectClassIndex projectIndex) {
+        if (projectIndex == null || isEmpty(fullClassName)) return fullClassName;
+        int separator = fullClassName.lastIndexOf('.');
+        String simpleName = separator >= 0
+                ? fullClassName.substring(separator + 1) : fullClassName;
+        if (projectIndex.findAllBySimpleName(simpleName).size() == 1) {
+            return simpleName;
+        }
+        return fullClassName.replace('.', '~');
     }
 
     private static String join(List<String> values, String separator) {
