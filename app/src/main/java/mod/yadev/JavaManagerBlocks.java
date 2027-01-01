@@ -1082,7 +1082,7 @@ public final class JavaManagerBlocks {
                     int callbackIndex = callbackParameterIndexes.indexOf(i);
                     if (callbackIndex >= 0) {
                         String callbackName = callbackInterfaceNames.get(callbackIndex);
-                        spec.append(" new ").append(callbackName).append("() { }");
+                        spec.append(" new ").append(callbackName);
                         if (args.length() > 0) args.append(",\n        ");
                         args.append("new ").append(parameter.type).append("() {\n")
                                 .append("            %").append(socket++).append("$s\n")
