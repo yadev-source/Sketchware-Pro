@@ -824,10 +824,14 @@ public final class JavaManagerBlocks {
                     JavaParameterParser.ParameterInfo parameter =
                             JavaParameterParser.parse(raw);
                     if (parameter == null) { supported = false; break; }
-                    String resolved = resolver.resolveType(parameter.type);
-                    if (resolved == null && hasNestedInterface(
-                            source, classInfo, parameter.type)) {
+                    String resolved;
+                    // A nested interface belongs to its enclosing class. Check it
+                    // before package-level resolution, which may otherwise resolve
+                    // the same simple name to an incorrect top-level type.
+                    if (hasNestedInterface(source, classInfo, parameter.type)) {
                         resolved = classInfo.fullClassName + "." + parameter.type;
+                    } else {
+                        resolved = resolver.resolveType(parameter.type);
                     }
                     if (resolved == null) { supported = false; break; }
                     parameters.add(new JavaParameterParser.ParameterInfo(
@@ -910,10 +914,13 @@ public final class JavaManagerBlocks {
                 JavaParameterParser.ParameterInfo parameter =
                         JavaParameterParser.parse(raw);
                 if (parameter == null) return;
-                String resolved = resolver.resolveType(parameter.type);
-                if (resolved == null && hasNestedInterface(
-                        source, classInfo, parameter.type)) {
+                String resolved;
+                // Resolve nested callback interfaces against their enclosing
+                // class before consulting package/import resolution.
+                if (hasNestedInterface(source, classInfo, parameter.type)) {
                     resolved = classInfo.fullClassName + "." + parameter.type;
+                } else {
+                    resolved = resolver.resolveType(parameter.type);
                 }
                 // Keep generic collection parameters intact; they are represented
                 // by Sketchware's native List dropdown, not a scalar Java socket.
