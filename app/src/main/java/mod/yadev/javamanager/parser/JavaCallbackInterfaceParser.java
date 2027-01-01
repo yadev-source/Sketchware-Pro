@@ -22,7 +22,8 @@ public final class JavaCallbackInterfaceParser {
             "(?m)((?:(?:public|protected|private|static|default|abstract|final)\\s+)*)"
             + "(?:<[^>{}]+>\\s*)?"
             + "([A-Za-z_$][\\w.$]*(?:\\s*<[^;{}()]+>)?(?:\\s*\\[\\])*)"
-            + "\\s+([A-Za-z_$][\\w$]*)\\s*\\(([^;{}]*)\\)\\s*;");
+            + "\\s+([A-Za-z_$][\\w$]*)\\s*\\(([^;{}]*)\\)"
+            + "(?:\\s+throws\\s+[A-Za-z_$][\\w.$]*(?:\\s*,\\s*[A-Za-z_$][\\w.$]*)*)?\\s*;");
 
     private JavaCallbackInterfaceParser() {}
 
