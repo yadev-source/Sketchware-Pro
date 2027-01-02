@@ -1024,14 +1024,14 @@ public final class JavaManagerBlocks {
                 }
 
                 StringBuilder methodCode = new StringBuilder()
-                        .append("@Override\\n")
+                        .append("@Override\n")
                         .append("public ").append(methodReturn).append(" ")
                         .append(methodName).append("(")
-                        .append(parameterDeclaration).append(") {\\n");
+                        .append(parameterDeclaration).append(") {\n");
                 if (booleanReturn) {
-                    methodCode.append("    return %1$s;\\n");
+                    methodCode.append("    return %1$s;\n");
                 } else {
-                    methodCode.append("    %1$s\\n");
+                    methodCode.append("    %1$s\n");
                 }
                 methodCode.append("}");
                 String methodBlockName = (BLOCK_PREFIX + "callback_"
