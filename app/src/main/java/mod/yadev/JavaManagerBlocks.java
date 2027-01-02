@@ -981,7 +981,12 @@ public final class JavaManagerBlocks {
                 String methodReturn = callbackMethod.group(1).trim();
                 String methodName = callbackMethod.group(2).trim();
                 String methodParamsText = callbackMethod.group(3).trim();
-                if (!"void".equals(methodReturn)) {
+                // Void callbacks expose a statement body. Boolean callbacks
+                // expose a boolean value socket and return that value.
+                boolean booleanReturn = "boolean".equals(methodReturn)
+                        || "Boolean".equals(methodReturn)
+                        || "java.lang.Boolean".equals(methodReturn);
+                if (!"void".equals(methodReturn) && !booleanReturn) {
                     valid = false;
                     break;
                 }
@@ -1019,12 +1024,16 @@ public final class JavaManagerBlocks {
                 }
 
                 StringBuilder methodCode = new StringBuilder()
-                        .append("@Override\n")
+                        .append("@Override\\n")
                         .append("public ").append(methodReturn).append(" ")
                         .append(methodName).append("(")
-                        .append(parameterDeclaration).append(") {\n")
-                        .append("    %1$s\n")
-                        .append("}");
+                        .append(parameterDeclaration).append(") {\\n");
+                if (booleanReturn) {
+                    methodCode.append("    return %1$s;\\n");
+                } else {
+                    methodCode.append("    %1$s\\n");
+                }
+                methodCode.append("}");
                 String methodBlockName = (BLOCK_PREFIX + "callback_"
                         + classInfo.fullClassName + "_" + interfaceName + "_"
                         + methodName).replaceAll("[^A-Za-z0-9_]", "_");
@@ -1033,7 +1042,8 @@ public final class JavaManagerBlocks {
                 methodBlock.put("type", "c");
                 methodBlock.put("typeName", "");
                 methodBlock.put("spec", "@Override " + methodName
-                        + "(" + parameterLabel + ")");
+                        + "(" + parameterLabel + ")"
+                        + (booleanReturn ? " return %b" : ""));
                 methodBlock.put("code", methodCode.toString());
                 methodBlock.put("javaClassName", classInfo.className);
                 methodBlock.put("javaFullClassName", classInfo.fullClassName);
